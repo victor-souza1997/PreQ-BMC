@@ -1,200 +1,122 @@
-import numpy as np
+"""Render the SSV paper figure and its three standalone charts from archived results."""
+
+import json
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import numpy as np
 
-# IEEE-friendly style
+paper_dir = Path(__file__).resolve().parent / "paper_text"
+results_dir = paper_dir.parents[2] / "output"
+figure_dir = paper_dir / "BKP" / "figs"
+
+board_log = results_dir / "vim3_runs_20260928" / "results_vim3.jsonl"
+with board_log.open() as source:
+    board_runs = {row["label"]: row for row in map(json.loads, source)}
+
+builds = ["float32_baseline", "int64_certified", "int16_compact"]
+board_labels = ["Float32", "QNN int64\n(certified)", "QNN int16\n(compact)"]
+board_colors = ["#4C78A8", "#E45756", "#72B7B2"]
+board_validation = [board_runs[f"{build}_consistency"] for build in builds]
+board_rss = [board_runs[f"{build}_rss_one_image"]["peak_rss_kib"] for build in builds]
+
+candidate_dir = results_dir / "ssv_quantization_candidates_20260927"
+int8 = json.loads((candidate_dir / "int8_validation" / "validation_summary.json").read_text())
+images = int8["n_images"]
+if int8["split"] != "validation" or not int8["full_validation"]:
+    raise ValueError("The INT8 bar requires the full validation split")
+if any(run["images"] != images or run["passes"] != 1 for run in board_validation):
+    raise ValueError("The accuracy bars require matching single-pass validation counts")
+
+correct = [run["correct"] for run in board_validation] + [int8["correct"]]
+accuracy = [100 * count / images for count in correct]
+
+
+def style_axis(ax, labels):
+    positions = np.arange(len(labels))
+    ax.set_xlim(-0.5, len(labels) - 0.5)
+    ax.set_xticks(positions, labels)
+    ax.set_xticks(np.arange(len(labels) + 1) - 0.5, minor=True)
+    ax.spines[["left", "top", "right"]].set_visible(False)
+    ax.spines["bottom"].set_color("#AEB1BB")
+    ax.spines["bottom"].set_linewidth(1.2)
+    ax.tick_params(axis="x", which="major", length=0, pad=6)
+    ax.tick_params(axis="x", which="minor", length=4, width=1.1, color="#AEB1BB")
+    ax.tick_params(axis="y", length=0, pad=6, labelcolor="#606060")
+    ax.grid(axis="y", color="#D0D2D8", linewidth=0.85)
+    ax.set_axisbelow(True)
+
+
+def plot_accuracy(ax):
+    style_axis(ax, board_labels + ["QNN int8\n(Q3.4)"])
+    bars = ax.bar(range(4), accuracy, width=0.50, color=board_colors + ["#EEBA67"],
+                  edgecolor="#363636", linewidth=0.8)
+    ax.bar_label(bars, fmt="%.2f", padding=2, fontweight="bold")
+    ax.set_ylim(78, 92)
+    ax.set_yticks(np.arange(78, 93, 2))
+    ax.yaxis.set_major_formatter("{x:.1f}")
+
+
+def plot_latency(ax):
+    style_axis(ax, board_labels)
+    x = np.arange(len(builds))
+    width = 0.32
+    for offset, metric, label, color, hatch in [
+        (-0.20, "latency_us_median", "Median", "#4C78A8", ""),
+        (0.20, "latency_us_p95", "P95", "#F2CF5B", "//"),
+    ]:
+        ms = [run[metric] / 1000 for run in board_validation]
+        bars = ax.bar(x + offset, ms, width, label=label, color=color,
+                      edgecolor="#363636", linewidth=0.8, hatch=hatch)
+        ax.bar_label(bars, fmt="%.2f", padding=2, fontweight="bold",
+                     fontsize=plt.rcParams["font.size"] * 0.85)
+    ax.set(ylim=(0, 45), yticks=np.arange(0, 41, 10))
+    ax.legend(loc="upper center", ncol=2, frameon=False, borderaxespad=0,
+              handlelength=1.05, handletextpad=0.35, columnspacing=1.3,
+              fontsize=plt.rcParams["font.size"] * 0.85)
+
+
+def plot_memory(ax):
+    style_axis(ax, board_labels)
+    bars = ax.bar(range(len(builds)), board_rss, width=0.50, color=board_colors,
+                  edgecolor="#363636", linewidth=0.8)
+    ax.bar_label(bars, labels=[f"{v:,}" for v in board_rss], padding=2, fontweight="bold")
+    ax.set(ylim=(0, 3600), yticks=[0, 1000, 2000, 3000])
+    ax.yaxis.set_major_formatter("{x:,.0f}")
+
+
+def save_chart(figure, filename):
+    for suffix in (".pdf", ".png"):
+        figure.savefig(figure_dir / f"{filename}{suffix}", dpi=300)
+    plt.close(figure)
+
+
+figure_dir.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({
-    "font.family": "serif",
-    "font.size": 8,
-    "axes.labelsize": 8,
-    "xtick.labelsize": 7,
-    "ytick.labelsize": 7,
-    "legend.fontsize": 7,
-    "pdf.fonttype": 42,
-    "ps.fonttype": 42,
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Arimo", "Liberation Sans", "DejaVu Sans"],
+    "font.size": 7.5, "text.color": "#242424", "xtick.color": "#242424",
+    "axes.titleweight": "bold", "figure.titleweight": "bold", "pdf.fonttype": 42,
 })
-
-backends = [
-    "Float32",
-    "QNN certified\n(int64)",
-    "QNN compact\n(int16)"
+panels = [
+    ("accuracy", "(a) Validation accuracy (%)", plot_accuracy),
+    ("latency", "(b) Single-pass latency (ms)", plot_latency),
+    ("memory", "(c) Peak resident memory (KiB)", plot_memory),
 ]
 
-accuracy = [90.36, 90.24, 90.24]
-median_latency = [21.99, 31.68, 27.94]
-p95_latency = [22.13, 31.85, 28.08]
-rss = [1856, 3132, 1260]
+# The manuscript uses the compact figure; individual panels are sized for slides.
+figure, axes = plt.subplots(3, 1, figsize=(3.5, 4.4), layout="constrained")
+figure.get_layout_engine().set(w_pad=0.05, h_pad=0.04, hspace=0.07)
+for ax, (_, title, draw) in zip(axes, panels):
+    draw(ax)
+    ax.set_title(title, fontsize=9.2, pad=3)
+save_chart(figure, "vim3_deployment_results_v3")
 
-x = np.arange(len(backends))
-colors = ["#4C78A8", "#E45756", "#72B7B2"]
-
-# One column, top to bottom; panels share the x axis so labels appear once
-fig, axes = plt.subplots(
-    3, 1,
-    figsize=(3.5, 3.4),
-    sharex=True,
-    # RSS differs by up to 2.5x, so its panel reads well at a lower height
-    gridspec_kw={"height_ratios": [1, 1.4, 0.7]}
-)
-
-# ---------------------------------------------------------
-# (a) Accuracy
-# ---------------------------------------------------------
-ax = axes[0]
-
-bars = ax.bar(
-    x,
-    accuracy,
-    color=colors,
-    edgecolor="black",
-    linewidth=0.6
-)
-
-ax.set_ylabel("Acc. (%)")
-ax.set_xticks(x)
-ax.set_xticklabels(backends)
-ax.set_ylim(89.5, 90.6)
-ax.set_yticks([89.5, 90.0, 90.5])
-ax.grid(axis="y", linestyle=":", alpha=0.5)
-ax.set_axisbelow(True)
-
-for bar, value in zip(bars, accuracy):
-    ax.text(
-        bar.get_x() + bar.get_width() / 2,
-        value + 0.03,
-        f"{value:.2f}%",
-        ha="center",
-        va="bottom",
-        fontsize=7
-    )
-
-# Subfigure caption above the panel
-ax.set_title("(a) Classification accuracy", loc="left", fontsize=8, pad=3)
-
-# ---------------------------------------------------------
-# (b) Latency
-# ---------------------------------------------------------
-ax = axes[1]
-
-width = 0.34
-
-bars1 = ax.bar(
-    x - width / 2,
-    median_latency,
-    width,
-    label="Median",
-    color="#4C78A8",
-    edgecolor="black",
-    linewidth=0.6
-)
-
-bars2 = ax.bar(
-    x + width / 2,
-    p95_latency,
-    width,
-    label="P95",
-    color="#F2CF5B",
-    edgecolor="black",
-    linewidth=0.6,
-    hatch="//"
-)
-
-ax.set_ylabel("Latency (ms)")
-ax.set_xticks(x)
-ax.set_xticklabels(backends)
-# Axis starts at 18 ms (like panel a) so the backend gaps are visible
-ax.set_ylim(18, 34)
-ax.set_yticks([20, 25, 30])
-ax.grid(axis="y", linestyle=":", alpha=0.5)
-ax.set_axisbelow(True)
-
-# Legend in one row on the title line, right-aligned, so it never covers bars
-ax.legend(
-    frameon=False,
-    loc="lower right",
-    bbox_to_anchor=(1.0, 0.98),
-    borderaxespad=0,
-    ncol=2,
-    handlelength=1.2,
-    columnspacing=0.8
-)
-
-for bars in (bars1, bars2):
-    for bar in bars:
-        value = bar.get_height()
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            value + 0.3,
-            f"{value:.1f}",
-            ha="center",
-            va="bottom",
-            fontsize=5.5
-        )
-
-# Subfigure caption above the panel
-ax.set_title("(b) Inference latency", loc="left", fontsize=8, pad=3)
-
-# ---------------------------------------------------------
-# (c) Peak RSS
-# ---------------------------------------------------------
-ax = axes[2]
-
-bars = ax.bar(
-    x,
-    rss,
-    color=colors,
-    edgecolor="black",
-    linewidth=0.6
-)
-
-ax.set_ylabel("RSS (KiB)")
-ax.set_xticks(x)
-ax.set_xticklabels(backends)
-ax.set_ylim(0, 3900)
-ax.set_yticks([0, 1500, 3000])
-ax.grid(axis="y", linestyle=":", alpha=0.5)
-ax.set_axisbelow(True)
-
-for bar, value in zip(bars, rss):
-    ax.text(
-        bar.get_x() + bar.get_width() / 2,
-        value + 60,
-        f"{value:,}",
-        ha="center",
-        va="bottom",
-        fontsize=7
-    )
-
-# Subfigure caption above the panel
-ax.set_title("(c) Memory usage", loc="left", fontsize=8, pad=3)
-
-# Remove unnecessary borders
-for ax in axes:
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-fig.align_ylabels(axes)
-
-# Tight vertical spacing: only the panel titles sit between panels
-plt.subplots_adjust(
-    hspace=0.42,
-    bottom=0.12,
-    top=0.94,
-    left=0.17,
-    right=0.99
-)
-
-# Final PDF
-plt.savefig(
-    "vim3_deployment_results.pdf",
-    format="pdf",
-    bbox_inches="tight"
-)
-
-# Optional PNG
-plt.savefig(
-    "vim3_deployment_results.png",
-    dpi=300,
-    bbox_inches="tight"
-)
-
-plt.show()
+with plt.rc_context({"font.size": 16}):
+    for name, title, draw in panels:
+        figure, ax = plt.subplots(figsize=(5.5, 5.15))
+        figure.subplots_adjust(left=0.13 if name != "memory" else 0.16, right=0.985,
+                               top=0.875, bottom=0.19)
+        figure.suptitle(title, y=0.991, fontsize=21)
+        draw(ax)
+        save_chart(figure, f"vim3_{name}")
