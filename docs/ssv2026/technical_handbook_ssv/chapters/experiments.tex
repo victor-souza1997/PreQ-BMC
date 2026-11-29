@@ -1,0 +1,46 @@
+\ch{The preregistered verification campaign}{Experimental outcomes}
+\lead{The denominator is all 80 drawn image--radius pairs. A failure to finish is itself an outcome.}
+GTSRB was divided into 31,379 training and 7,830 validation images, with track separation, and an official test set of 12,630 images. Model and format selection used a predeclared 90\% validation threshold. Float32 scored 90.36\% on validation; Q7.8 achieved 90.24\%, whereas the Q3.4 comparison reached 80.75\%. The frozen models achieved 91.32\% float32 and 91.35\% integer test accuracy (integer balanced accuracy 87.33\%, worst class 30 at 44.7\%). These distinct denominators matter.
+
+The protocol shuffled the full test index without replacement using seed 20260925 and took the first 80. Every pair had radius one. It pinned the model/source, checker hashes, time and memory rules, cutoff and outcome taxonomy. The primary campaign yielded one certified image, 06267. The disclosed resource rerun added 04083, reusing completed shards and finishing its remaining layer. These are two reports on the same 80 pairs.
+\plate{outcomes}{Paper Table III. Zero in the solver-counterexample category does not classify all unresolved images as robust. Misclassification at the center is recorded separately.}
+\sub{One draw, two rates}
+Primary $1/80=1.25\%$ (95\% Wilson $[0.2,6.7]\%$); with rerun $2/80=2.50\%$ ($[0.7,8.7]\%$). Among the 72 initially correct centers the fractions are $1/72$ and $2/72$. Eight incorrect centers cannot satisfy ground-truth robustness. There was no dedicated falsification campaign. In the 54 finder-inconclusive regions the median minimum screen margin was $-6038.5$. Eighteen had a positive screen: $18/80=22.5\%$ is a ceiling for this finder if every remaining check succeeded.
+
+All 118 source and six checker hashes in the protocol match historical Git snapshot \code{049764a4}. Across amendments, concurrency changed $4\to12\to6\to4$. A 6-GiB free-memory guard could stop a shard. The rerun resumed aborted shards with the same candidates and 60-s, 4-GiB per-call limits. Scheduling changes which candidates finish. Keep the primary and rerun estimates identifiable.
+\ch{Cost, scaling and the monolithic baseline}{Verification cost}
+\plate{costs}{Paper Table IV. Summed ESBMC time adds elapsed time across calls, including parallel calls. It is neither campaign wall time nor measured CPU time.}
+In direct BMC, the whole-network compact build on a concrete validation input timed out at 600 s (2.8 GiB, Z3). Restricting L0 to 24 outputs and 12 free bytes finished in 186 s (4.4 GiB, Bitwuzla). With 18 free bytes it ran out of memory at 270 s (4.6 GiB); 48 outputs even on concrete input ran out at 122 s (5.0 GiB). These are interval queries for validation 3652. The proposed pipeline used test images, the int64 reference and a margin property. The comparison illustrates feasibility under the reported settings without giving a controlled speedup.
+
+For 06267 the finder took 109 s; for 04083, 110 s. Their chain-stage summed elapsed times are 11.82 and 20.48 hours. Concurrent workers can produce aggregate RSS above the 4-GiB per-call cap. The box stage is separate (up to 24 outputs per block, 120 s, 6-GiB per call). Preliminary failures are counted in the appropriate box records. Adding the supplementary P2 calls to the original chain totals would change their provenance.
+\pg{Where the solver calls went}
+\plate{layercost}{Hardened validation pilot 3652. These per-layer values are a diagnostic example of a different run, reported separately from test costs.}
+\begin{center}\small\begin{tabular}{lrrrrrr}\toprule
+ & L0&L1&L2&L3&L4&Total\\\midrule
+Harnesses&1,257&6,143&32,445&16,115&2,735&58,695\\
+Hours (summed)&0.06&0.54&7.97&3.81&1.54&13.92\\\bottomrule\end{tabular}\end{center}
+L2 accounts for over half the pilot harnesses. Output count alone is a poor proxy for cost. One deeper target can touch many earlier rows, each of which sends nonzero coefficients to several channels and receptive fields. Uncertain ReLUs add instance and breakpoint obligations. Multiple roots and shared supporting facts enlarge the certificate. A large affine step is chunked so the solver can handle its products, followed by a close check.
+
+Peak memory for the direct runs is per run. The decomposed values 4.1 and 8.4 GiB are peak aggregate RSS across concurrent jobs. Solver resource aborts indicate a host condition. Without a controlled sweep in model depth, width, radius or solver, these observations do not yield an empirical complexity law.
+\ch{Native execution on Android Automotive OS}{Deployment and fidelity}
+Static AArch64 executables built with GCC 13.3 ran via ADB on the Khadas VIM3 (Amlogic A311D) under AAOS. One thread used affinity to the Cortex-A73 cluster. The board compared outputs across 7,830 validation images, then timed three passes (23,490 inferences). The reported peak RSS came from a separate 1,000-inference run. It measures resident process memory; static binary size and parameter bytes are different quantities.
+\plate{board}{Three-pass medians (21.99, 31.67, 27.75 ms) and separate peak RSS (1,856, 3,132, 1,260 KiB). Only the compact build reduced RSS relative to float32.}
+\begin{center}\small\begin{tabular}{lrrr}\toprule
+Build & Single pass median / p95 (ms) & Static size (MB) & Host median (ms)\\\midrule
+float32 &21.99 / 22.13&1.79&2.38\\
+int64 reference &31.68 / 31.85&3.01&2.55\\
+int16 compact &27.94 / 28.08&1.17&1.99\\\bottomrule\end{tabular}\end{center}
+\sub{What the MAC loop can explain}
+The preserved Cortex-A73 disassembly shows six scalar instructions in the float MAC loop (two loads, multiply, add, compare, branch) and ten in the integer loop. The latter uses low/high multiply (\code{mul}, \code{smulh}) and carry (\code{adds}, \code{adc}) for a signed 128-bit result. None of the inspected MAC loops used NEON. These observations offer plausible contributors; no controlled cycle attribution was measured. The compact build was faster on the x86 host.
+
+Each fixed-point build matched all 43 host logits for every validation image: maximum error zero. This supports empirical fidelity for those executions. The conditional formal guarantee belongs to the reference int64 C. For compact parameters alone, $307{,}211\times2=614{,}422$ bytes; this quantity cannot stand in for process RSS.
+\src{Paper IV-C, V-C/D; board CSV; camera-ready review evidence Section 3; v9 slides 21--22 and backups 30, 44--45. The full disassembly dump was unavailable; the excerpts are preserved in the presentation.}
+\ch{What the research contributes}{Scientific position}
+\plate{positioning}{Related methods address distinct objectives. This is a qualitative map of verification targets, with no head-to-head performance inference.}
+Model-level abstract interpretation can efficiently bound activations of a mathematical network. DeepPoly combines symbolic and interval information in an abstract domain. Conventional CROWN derives objective-specific affine bounds. QNNVerifier studies SMT-based checking of finite network computations; the exact encoding and asserted property matter. CEG4N uses counterexamples in quantization refinement, and Quadapter seeks certified quantization strategies. These address distinct decisions about models and formats.
+
+Mistry et al.\ formulate fixed-point network verification as mixed-integer linear constraints. Their conclusions concern the finite-arithmetic model encoded in that formulation. QEBVerif combines reachability and MILP to bound differences between a quantized network and its floating reference over an input set. An error bound can support a classification argument if a margin covers it. A standard embedded runtime instead targets execution and can provide latency, footprint and tested accuracy. These objectives differ from proving a strict margin for one emitted C classifier.
+
+The SSV experiment first fixes one globally selected Q7.8 configuration. Its contribution is to adapt the backward-bound idea to a rounded, saturated CNN; export candidate calculations as checkable C obligations; and connect conditional C-level robustness evidence to native execution measurements. The ingredients include established bound propagation, SMT solving and compositional reasoning. A claim of universal superiority would require a controlled comparison on common artifacts, input regions, arithmetic and resource budgets. The paper does not perform that comparison.
+\src{Paper Sections II and VI and comparison Table I; Zhang et al., Singh et al., Song et al., Matos et al. and Zhang et al. in the references.}
+

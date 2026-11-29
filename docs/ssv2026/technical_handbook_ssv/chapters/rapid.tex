@@ -1,0 +1,104 @@
+\ch{Rapid revision before the presentation}{Rapid revision}
+\sub{The complete method in one minute}
+We classify a 32-by-32 traffic sign with a fixed-point CNN. Our question is whether its true class still wins when every resized channel byte can change by one. First we bound the neurons with intervals. Intervals forget that different activations depend on common pixels, so an integer CROWN-style finder works backward from each score difference and proposes a certificate. ESBMC checks local C obligations for the rounded and saturated arithmetic. Trusted Python links the facts and matches the weights to the reference C. One of 80 regions certified in the primary run and two after a disclosed resource rerun. Both integer board builds matched the host logits on validation images. The proof concerns the reference C and its certified regions.
+
+\sub{CROWN in one minute}
+Start from the score difference that must stay positive. Replace each nonlinear activation by an affine lower or upper support over a known interval. Select the side using the sign of its coefficient. Substitute the preceding affine layer, combining contributions reaching the same coordinate. Repeat until the inputs remain and minimize the resulting affine function at a sign-selected corner. A positive minimum settles that rival. A nonpositive lower estimate leaves the case open. In a CNN, transpose multiplication collects contributions from overlapping receptive fields.
+
+\sub{Integer CROWN in one minute}
+Carry integer coefficients and a constant for a scaled signed property. Each backward convolution computes transposed products, floors their quotients by 256 and carries nonnegative remainders into a conservative constant. Charge for each row's rounding error. At each ReLU use valid raw bounds, account for clamp, choose a coefficient and verify a shared rule or breakpoint minimum. At the input use actual byte endpoints. For each rival prove the raw margin and the side conditions preserving strict order through saturation.
+
+\sub{ESBMC in one minute}
+ESBMC translates each small C program into a bounded violation query. Some programs recompute literal identities. Others quantify over integers or prove a lemma for a stated envelope. Success discharges the assertion under its assumptions. To conclude robustness, every assumption must come from the right proved fact, all rivals must be present and each coefficient must belong to the frozen classifier. Trusted Python handles this composition. A memory or time limit can leave a required obligation unresolved.
+\pg{The complete method in five minutes}
+A correctly recognized sign gives us one observation. We want to know whether the true class wins at every point in a small region. We define that region after resizing. Every one of the 3,072 RGB channel bytes can independently change by one, within the byte range. The center is included. The input encoder maps a byte to the identical code representing that byte divided by 256. At each possible input the target must beat all 42 rivals. Since the scores are integers, strict dominance means a margin of at least one.
+
+The classifier has three convolutional stages, a depthwise pooling stage and a dense output. They share a Q7.8 format fixed before verification. Each row takes a wide signed dot product, divides by 256 using round-half-away, adds a bias and clamps to signed 16-bit codes. Only the hidden layers apply ReLU. That computation explains why a float-model robustness result cannot establish the property we want. Even a small real lead can round to a tie.
+
+The economical first step is to give each neuron an interval. Weight signs tell us which endpoints minimize and maximize one row. We check those extrema in blocks. Different row maxima can require incompatible inputs. Two filters looking at the same pixel can move in opposite directions. Our worked example has four separate activation maxima of one, yet no real input can make their sum exceed two. A score difference obtained from independent boxes can therefore look much worse than any reachable margin.
+
+We address this by working backward from a margin. Conventional CROWN replaces a ReLU by a line above or below it on the relevant interval. The sign of the coefficient determines which line gives a lower bound on the entire expression. Substitute the preceding convolution and combine contributions from every window sharing a pixel. In the integer version we also account for floor residuals, rounding error and clamping. The finder records coefficients, constants and bound sources so another program can check its proposed steps.
+
+What does a check look like? In one archived validation-pilot column it verifies that minus 26 times minus 65,536 is 1,703,936 and that the quotient and residual are 6,656 and zero. A second harness checks the whole step constant. A shared symbolic lemma establishes a half-step error bound, and a two-sided ReLU instance checks its gap throughout its interval. These statements have different quantifiers. A trusted composer makes sure each dependency has a source and links the rows to the pinned reference C. Each rival also needs evidence that saturation cannot erase the target's raw lead.
+
+In the primary test analysis one of 80 regions certified. The same draw reached two after a disclosed resource rerun. Fifty-four lacked a positive finder bound, and sixteen were still resource-aborted. Subsequent work supplied missing C checks for cancelling products in the historical exports. On the board, every integer validation logit matched the host. The compact build reduced peak resident memory, while both integer builds were slower than float32 on this Cortex-A73. These measurements describe native executions. The theorem remains confined to the reference C on the specific byte neighborhoods.
+\pg{One-page methodology map}
+\begin{center}\includegraphics[width=\linewidth]{figures/overview.pdf}\end{center}
+\practice{Retrieve without looking}{Which stage can fail despite a genuinely robust model? Which stage can establish a literal identity without seeing a pixel? Where do the checked assertions acquire their meaning for a particular C source?}
+\pg{CROWN on the whiteboard: fifteen equations}
+\begin{enumerate}[itemsep=4pt]
+\item $B_\varepsilon(x)=\{x'\in\{0,\ldots,255\}^{3072}:\|x'-x\|_\infty\le1\}$ for the campaign.
+\item $Q_{\rm in}(b)=b$ as an integer code; $\operatorname{decode}(b)=b/256$.
+\item $m_k=g_c-g_k$ and $\forall x'\in B,\ \forall k\ne c:\ m_k(x')\ge1$.
+\item $t_i=\sum_jW_{ij}h_j$ and $r_i=\rh(t_i/256)+b_i$.
+\item $z_i=\sat_{16}(r_i)$ and $h_i=\max(0,z_i)$ for hidden layers.
+\item $t_{\min}=(w^+)^\top L+(w^-)^\top U$.
+\item $\alpha z\le\relu(z)\le u(z-l)/(u-l)$ if $l<0<u$, $0\le\alpha\le1$.
+\item $a h\ge aL(z)$ if $a\ge0$; $a h\ge aU(z)$ if $a<0$.
+\item $a^\top(Wv+b)=(W^\top a)^\top v+a^\top b$.
+\item $\min_{x\in[L,U]} A^\top x+C=C+(A^+)^\top L+(A^-)^\top U$.
+\item $|256\rh(t/256)-t|\le128$ on the covered accumulator domain.
+\item $g_j=(W^\top a)_j=256q_j+\rho_j$, $q_j=\floor{g_j/256}$, $0\le\rho_j<256$.
+\item $C'=C+a^\top b+\floor{(\rho^\top l-128\|a\|_1)/256}$.
+\item $d=\min_{p\in\{l,u,0\}\cap[l,u]}[a\relu(p)-a'p]$ for a clamp-free interval.
+\item $D y\ge s\Rightarrow y\ge\ceil{s/D}$ and $-Dy\ge s\Rightarrow y\le\floor{-s/D}$ for integer $y$.
+\end{enumerate}
+\practice{Self-test}{Why does the middle coefficient in Eq.~\eqref{eq:conv} have two terms? Why does $\rho$ multiply a lower bound? Draw a case where the raw lead survives rounding but disappears at the output clamp.}
+\pg{One-page ESBMC obligation sheet}
+\begin{tabularx}{\linewidth}{@{}p{.2\linewidth}YY@{}}\toprule
+Artifact & What is checked & Hypotheses for composition\\\midrule
+Encoder / region & Byte encoding and non-vacuity. & Correct image, channel order, endpoints and domain.\\
+Box block & Integer endpoint arithmetic for each row. & Sign-extremum argument, prior range and monotonicity.\\
+Shared rounding & RHAZ error within half a step for a symbolic signed-64 numerator. & Deployed accumulator lies within the domain.\\
+Affine chunk & Products, coefficient quotients and residuals. & Correct CSR rows; historical zero sums need supplementary coverage.\\
+Affine close & Bias and residual dots, rounding charge, output constant. & Cited lower sides hold for the same reachable state.\\
+Shared ReLU & General clamp and ReLU class inequalities. & Correct class and coefficient envelope.\\
+ReLU instance & Eligibility, intercept and symbolic two-sided breakpoint inequality. & Cited sides are valid; step-close adds the intercepts.\\
+Concretize & Final form evaluated at signed byte endpoints. & Same region throughout the chain.\\
+Chain close & Step constants, precomputed coefficient linkage, bound rounding. & Python linkage and objective identity remain trusted.\\
+Root collector & Python checks provenance, positive margins, clamp sides and complete required coverage. & Correct translation and source binding; all relevant solver checks finished.\\\bottomrule
+\end{tabularx}
+\practice{Outcomes}{VERIFIED discharges the asserted obligation under its assumptions. FAILED yields a violation of that harness. UNKNOWN, timeout and memory-out leave obligations open. Reachability of an intermediate witness is a separate question.}
+\pg{Ten experimental results and their limits}
+\begin{enumerate}
+\item The five-layer CNN has 14,123 layer outputs, 307,211 stored parameters and 43 classes.
+\item Test accuracy: float32 91.32\%, Q7.8 91.35\%. Q3.4 reached 80.75\% on validation, below the 90\% gate.
+\item Primary $1/80$ (1.25\%); with rerun $2/80$ (2.50\%). Same sample.
+\item Test 06267 certified in the primary run; 04083 completed on rerun. Eight centers were wrong and zero concrete solver counterexamples were recorded.
+\item 54 finder-inconclusive; checker-inconclusive 17 primary and 16 with rerun.
+\item 589/589 required box blocks, 84 optional abstract failures per successful image and 42 final margin roots closed.
+\item Chain calls 48,871 / 50,851; summed elapsed seconds 42,541 / 73,714; peak aggregate RSS 4.1 / 8.4 GiB.
+\item Three-pass medians 21.99 / 31.67 / 27.75 ms, RSS 1,856 / 3,132 / 1,260 KiB for float32 / int64 / int16.
+\item Each fixed-point build matched all 43 host logits across 7,830 board validation images. Maximum error zero.
+\item Supplement: 448 / 535 omitted columns, grouped into 241 / 264 additional successful harnesses for the two test exports.
+\end{enumerate}
+\sub{Boundaries to say aloud}
+Replace “the network is robust” with the named region, property and source. Replace “no checks failed” with the required/optional distinction. Replace “we proved the binary” with the source theorem and observed board parity. Replace “20 CPU-hours” with summed ESBMC elapsed hours. Replace “the other 78 are unsafe” with the observed outcome categories. Date the structural and zero-product audit separately from the original campaign.
+\pg{Twenty questions, backup slides and study plan}
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lYl@{}}\toprule
+Ch.~27 questions & Retrieve from memory & v9 backup\\\midrule
+1, 2, 3 & Objective-specific bound; dependency loss; ReLU chord & 32--33\\
+4, 6 & Coefficient sign; shared pixel in two windows & 32, 37\\
+8, 9 & Real versus integer arithmetic; proof scale & 28, 38\\
+11, 12, 14 & Solver VC; product identity; ReLU instance & 28, 31, 39\\
+15, 16, 17 & Clamp, endpoint theorem and composition & 37, 39--40\\
+19, 20, 21 & Source binding, MAC envelope and missing zero columns & 40, 47\\
+24, 25 & Optional failures; resource rerun & 35, 42\\
+28, 32 & Summed time; compact-build parity & 35, 44--45\\\bottomrule
+\end{tabularx}\end{center}
+\sub{Glossary}
+\textbf{Code}: integer at a declared real scale. \textbf{Raw pre-activation}: rounded dot product plus bias before clamp. \textbf{Logit}: signed clamped class score. \textbf{Box}: Cartesian product of scalar ranges. \textbf{Relaxation}: conservative enclosure of a computation. \textbf{CSR}: compressed sparse row representation. \textbf{RHAZ}: round nearest, half away from zero. \textbf{Fact}: named bound with provenance. \textbf{Root}: final claim requiring closure. \textbf{Shard}: layer-specific group of chains and checks. \textbf{Harness}: C program encoding an obligation. \textbf{VC}: verification condition with the assumptions and asserted property. \textbf{RSS}: resident set size. \textbf{AAOS}: Android Automotive OS.
+\sub{Study plan}
+\practice{30 minutes}{Spend 10 minutes deriving Fig.~\ref{fig:transpose}, 12 reconstructing the toy CNN, and 8 explaining primary/rerun and source/board distinctions.}
+\practice{Two hours}{Add 30 minutes rebuilding the pilot affine and ReLU steps, 25 on contracts and the audit, and 35 answering the twenty questions with the slides closed.}
+\practice{Full day}{Derive Chapters~6--11 on paper. Trace pilot s0, s1, s5 and closure in the archived C. Rebuild Chapter~20 without the lookup table. Review Tables III--IV and the board metrics. Rehearse Chapter~27 and verify each numerical answer against its source.}
+\clearpage\section*{Sources and further reading}\markboth{Sources}{}\phantomsection\addcontentsline{toc}{section}{Sources and further reading}
+\small
+\textbf{Study.} J. V. Lima De Souza et al., \emph{Verified Edge AI for Android Automotive: Deployment-Aware Verification of Fixed-Point Neural Networks}, SBESC 2026, SSV. Submitted (2) and camera-ready (10). The companion \code{EVIDENCE.md} identifies the artifacts, historical hashes, supplementary evidence and unavailable originals. Numerical examples were calculated for this handbook unless explicitly attributed.
+
+\textbf{Linear bounds.} H. Zhang, T.-W. Weng, P.-Y. Chen, C.-J. Hsieh and L. Daniel, \href{https://proceedings.neurips.cc/paper/2018/hash/d04863f100d59b3eb688a11f95b0ae60-Abstract.html}{Efficient Neural Network Robustness Certification with General Activation Functions}, NeurIPS 2018. G. Singh, T. Gehr, M. Püschel and M. Vechev, \emph{An Abstract Domain for Certifying Neural Networks}, POPL 2019. The four-page CROWN lecture notes inform the teaching order from a score margin to backwards substitution.
+
+\textbf{Physical motivation and benchmark.} K. Eykholt et al., \href{https://arxiv.org/abs/1707.08945}{Robust Physical-World Attacks on Deep Learning Visual Classification}, CVPR 2018, Fig.~1. J. Stallkamp et al., \emph{The German Traffic Sign Recognition Benchmark: A Multi-Class Classification Competition}, IJCNN 2011.
+
+\textbf{C model checking and fixed-point verification.} M. R. Gadelha et al., \emph{ESBMC 5.0: An Industrial-Strength C Model Checker}, ASE 2018; R. Menezes et al., \emph{ESBMC 7.4: Harnessing the Power of Intervals}, TACAS 2024. X. Song et al., \emph{QNNVerifier: A Tool for Verifying Neural Networks Using SMT-Based Model Checking}, 2021. J. B. P. Matos et al., \emph{CEG4N: Counter-example Guided Neural Network Quantization Refinement}, 2022. Y. Zhang et al., \emph{Certified Quantization Strategy Synthesis for Neural Networks}, FM 2024. S. Mistry, I. Saha and S. Biswas, \emph{An MILP Encoding for Efficient Verification of Quantized Deep Neural Networks}, IEEE TCAD 2022. Y. Zhang, F. Song and J. Sun, \emph{QEBVerif: Quantization Error Bound Verification of Neural Networks}, CAV 2023. S. Wang et al., \emph{Beta-CROWN: Efficient Bound Propagation with Per-neuron Split Constraints for Neural Network Robustness Verification}, NeurIPS 2021.
+

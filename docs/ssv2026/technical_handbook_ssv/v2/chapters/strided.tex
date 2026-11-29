@@ -1,0 +1,30 @@
+\pg{A complete strided, two-channel back-substitution}
+\lead{Compute a margin both ways on the same network. Which coefficient survives when two windows read the same pixel?}
+Use a one-row image with four spatial positions and two channels. Call the channels $x_0,\ldots,x_3$ and $y_0,\ldots,y_3$. Every input varies independently in $[0,1]$. The kernel has three taps. The weights at offsets $0,1,2$ are $(-1,2,-1)$ for $x$ and $(1,1,2)$ for $y$. Use stride two, one zero position on the left, no right padding, and bias one. The CNN takes the two ReLUs $h_i=\max(0,z_i)$ and compares a target $7+h_0$ with a rival $h_1$. This is a real-valued teaching network.
+
+At output 0 the taps read spatial positions $(-1,0,1)$ and the first pair multiplies padded zeros. At output 1 they read $(1,2,3)$. Expand each kernel application:
+\begin{align*}
+z_0&=1+(-1)0+2x_0-x_1 +1(0)+y_0+2y_1,\\
+z_1&=1-x_1+2x_2-x_3+y_1+y_2+2y_3 .
+\end{align*}
+For $z_0$, the minimum is $1-1=0$, and the maximum is $1+2+1+2=6$. For $z_1$ the minimum is $1-1-1=-1$ and the maximum is $1+2+1+1+2=7$. Thus independent activation intervals give $h_0\in[0,6]$, $h_1\in[0,7]$, and $m=7+h_0-h_1\ge0$. The independent estimate allows a tie. But $z_0$ is always active, and a valid upper support for $h_1$ is $(7/8)(z_1+1)$. The signed margin therefore satisfies
+\[
+         m\ge7+z_0-\tfrac78(z_1+1).
+\]
+\plate{strided}{The two explicit affine rows, with columns grouped by channel to make shared spatial position 1 visible. Padding contributes no column. The stored deployment uses HWC indexing; grouping here is a display permutation.}
+\pg{Collect the coefficients before choosing a corner}
+Substituting $z_0$ with coefficient $1$ and $z_1$ with coefficient $-7/8$, multiply the expression by eight to avoid decimals. Its constant is $56+8-7-7=50$: the four terms come from the output bias, the two convolution biases, and the chord intercept. The following rows give the other terms in the same order as the previous figure.
+\[
+\begin{array}{c|rrrr|rrrr}
+ &x_0&x_1&x_2&x_3&y_0&y_1&y_2&y_3\\\hline
+ 8W_{0,:}&16&-8&0&0&8&16&0&0\\
+ -7W_{1,:}&0&7&-14&7&0&-7&-7&-14\\\hline
+ 8A^\top &16&-1&-14&7&8&9&-7&-14
+\end{array}
+\]
+Taking the low endpoint for positive entries and the high endpoint for negative entries gives $8m\ge50-1-14-7-14=14$. Hence $m\ge7/4>0$ throughout the original region. In particular, the two contributions at $x_1$ were $-8$ and $+7$. If one minimized these separately, the first would take $x_1=1$ and the second $x_1=0$, an impossible joint choice. The two contributions at $y_1$ likewise combine to $+9$.
+
+Evaluate the actual network at the minimizing corner of \emph{this affine form}. It is $x=(0,1,1,0)$ and $y=(0,0,1,1)$. Substitution gives $z_0=0$, $z_1=5$, and $m=7+0-5=2$. The gap of $1/4$ here is exactly the excess of the upper chord over $\relu(5)$: $(7/8)(5+1)-5=1/4$. Losing tightness at a ReLU preserved soundness; treating the lower estimate zero as an actual violating input would have given the wrong answer.
+
+\practice{Connection to the deployed CNN}{The same transpose operation occurs at line 61 of the historical \code{crown_chain_export_v2.py}. Its sparse rows use the HWC coordinate from the deployed loop. Integer division, floor residuals and RHAZ allowances are additional transformations; the fractions in this pedagogical example do not model those operations. The worked test root in Chapters~14--16 shows what replaces them.}
+

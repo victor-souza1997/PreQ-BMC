@@ -1,0 +1,23 @@
+\pg{From ten recorded steps to a strict output decision}
+Each step below belongs to \code{chain/margin/40-38}. The integer on the right is the intercept of a \emph{different affine form} after each substitution. Comparing two successive intercepts alone says nothing about improvement in margin.
+
+\begin{center}\small\begin{tabular}{@{}llrr@{}}\toprule
+Step & Variable remaining after substitution & Nonzero coefficients & Constant\\\midrule
+s0, affine L4 & L3 hidden outputs & 761 & 327,680\\
+s1, activation L3 & L3 raw values & 248 & $-30,124,416$\\
+s2, affine L3 & L2 hidden outputs & 991 & 74,687,430\\
+s3, activation L2 & L2 raw values & 426 & 52,789,234\\
+s4, affine L2 & L1 hidden outputs & 4,096 & 67,319,117\\
+s5, activation L1 & L1 raw values & 696 & 57,111,795\\
+s6, affine L1 & L0 hidden outputs & 6,143 & 47,145,168\\
+s7, activation L0 & L0 raw values & 2,823 & 43,982,618\\
+s8, affine L0 & Original byte coordinates & 3,071 & 121,611,656\\
+s9, concretize & No free coordinate & 0 & 38,259,089\\\bottomrule
+\end{tabular}\end{center}
+Line 47 of \code{s9_concretize.c} initializes the last affine intercept. Lines 48 onward add one term per nonzero coordinate. The first three are $(-1557)255+302(254)+(-390)255$. The sign chooses the extremizing byte endpoint. Line 3119 asserts the result $38{,}259{,}089$ (\textsc{verified}, 0.570 s). Minimizing one affine form over this box is exact; the earlier relaxations can still lose precision.
+
+In \code{chain_close.c}, lines 47--64 check links between steps. The coefficient link appears as \code{__ESBMC_assert(1,...)}: Python has already compared the coefficient arrays and rendered a Boolean. A solver cannot recover the original arrays from that literal. Line 65 checks a concrete ceiling division (\textsc{verified}, 0.126 s). Since the actual raw gap is an integer, $65536m\ge38{,}259{,}089$ gives $m\ge584$: $583D=38{,}207{,}488<38{,}259{,}089<584D=38{,}273{,}024$.
+
+The two independent target-logit chains prove $2137\le r_{40}\le4298$. This interval excludes either saturation rail for the target. If the rival falls below the lower rail, clamping it still leaves it strictly below the target. If it is inside, the raw inequality suffices. The higher rail cannot be reached by this rival given the target upper bound and positive gap. The closure manifest cites both target chains for rival 38. The same check is required for every other competitor. The claim about classification is strict dominance of the \emph{clamped} target on the byte region; 584 here labels the raw root.
+
+\src{Original scope: 60 harness records assigned to this root, 2,647 checks in its L4 shard, and 48,871 across all five shards of test 06267. The post-submission zero-column checks have a separate ledger.}

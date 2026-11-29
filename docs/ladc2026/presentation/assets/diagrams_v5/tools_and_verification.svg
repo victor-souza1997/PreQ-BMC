@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 896 250">
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#1F3A68" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="264" height="95" fill="#EDF2F8" stroke="#1F3A68" />
+  <text x="132.0" y="42.879999999999995" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">DeepPoly</text>
+  <text x="132.0" y="66.4" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Forward bounds</text>
+  <rect x="313" y="0" width="264" height="95" fill="#EDF2F8" stroke="#1F3A68" />
+  <text x="445.0" y="42.879999999999995" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">MILP / CBC</text>
+  <text x="445.0" y="66.4" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Backward preimages</text>
+  <rect x="626" y="0" width="264" height="95" fill="#EDF2F8" stroke="#1F3A68" />
+  <text x="758.0" y="42.879999999999995" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Format search</text>
+  <text x="758.0" y="66.4" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">One format per layer</text>
+  <line x1="268" y1="48" x2="307" y2="48" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <line x1="581" y1="48" x2="620" y2="48" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <line x1="758" y1="100" x2="758" y2="140" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <rect x="626" y="147" width="264" height="95" fill="#E6F2E9" stroke="#2E7D4F" />
+  <text x="758.0" y="190.32000000000002" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">Generate integer C</text>
+  <text x="758.0" y="211.6" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">Kernel and harnesses</text>
+  <rect x="313" y="147" width="264" height="95" fill="#E6F2E9" stroke="#2E7D4F" />
+  <text x="445.0" y="190.32000000000002" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">ESBMC + Z3</text>
+  <text x="445.0" y="211.6" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">Block and rival checks</text>
+  <rect x="0" y="147" width="264" height="95" fill="#E6F2E9" stroke="#2E7D4F" />
+  <text x="132.0" y="190.32000000000002" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">Python composition</text>
+  <text x="132.0" y="211.6" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold">Chain checked boxes</text>
+  <line x1="621" y1="194" x2="582" y2="194" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <line x1="308" y1="194" x2="269" y2="194" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+</svg>

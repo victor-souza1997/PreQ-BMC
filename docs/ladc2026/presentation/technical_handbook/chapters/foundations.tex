@@ -1,0 +1,56 @@
+\ch{Follow one decision through the pipeline}{Overview}
+\lead{A device receives a digit and must choose a class. Its program stores small integers; the trained model uses floating-point numbers. Which decision survives this change?}
+
+Imagine a small classifier with two inputs, two hidden neurons and two scores. One hidden neuron measures a difference between inputs, the other a sum. The output class is whichever score is larger. Change a weight slightly and one score can move past the other. Testing the program on yesterday's inputs does not tell us what will happen on every nearby input tomorrow.
+
+Start with one reference input and a range of allowed changes. First ask whether the \emph{original} network already keeps its decision throughout that region. The source analysis tracks ranges and relationships rather than listing individual inputs. If it cannot establish eligibility, this synthesis procedure stops. An inconclusive range says little about whether the device would actually give a wrong answer.
+
+Now reason backwards from a safe decision. What intermediate values would leave the target ahead? Use that information to suggest useful ranges for each layer. Work forwards again: select one numerical format for a layer, translate its operations into integer C, and ask whether the outputs stay within the proposed bounds. A format that cannot meet the checks may send the search back for another choice.
+
+At a hidden neuron, the signs of its weights tell us which input coordinates give its smallest and largest sum. A checker can examine those two calculations. It can group several neurons together or check them one at a time; every group needs the same layer format and the same complete input box. Once the bounds hold, apply the activation and give those checked bounds to the next layer.
+
+At the final layer, compute two scores for the \emph{same} hidden input. Could a rival tie or pass the target? Repeat this question for every rival. If all required obligations close, the result covers every integer input in the first assumed box. To include every original sensor input, one more fact is needed: its encoded value must land in that box.
+\sub{Who does what?}
+\textbf{DeepPoly} encloses source behavior. \textbf{MILP} expresses backward search as constrained optimization, and \textbf{CBC} solves those numerical problems. \textbf{Python} selects candidates, builds harnesses and passes checked interfaces. \textbf{ESBMC} turns bounded C executions and assertions into verification conditions. An \textbf{SMT solver} searches those conditions for a violating assignment. Figure~\ref{fig:pipeline} follows the objects each stage hands on.
+\pg{The methodology on one page}
+\fig{pipeline}{A reading map of the LADC method. The backward pass supplies search targets. The forward pass supplies the integer evidence used to reach the conclusion. Adapted conceptually from the LADC paper, Fig. 1 and Algorithm 1 \cite{ladc}.}{}
+\practice{Trace it backwards.}{Start at “every encoded input.” Which earlier stage fixes that set? Which later argument would be required to say “every raw input”?}
+
+\ch{Fixed-point arithmetic}{Fixed-point arithmetic}
+\lead{Fixed point stores a grid position. To interpret the integer you need to know the grid spacing.}
+\fig{formats}{Two ways to represent 2.5. Floating point carries an exponent as part of the number. The fixed-point format declares a single scale for every code in the layer.}{}
+In the manuscript's notation $I$ counts integer bits excluding the sign, $F$ counts fractional bits, and the total width is $Q=1+I+F$. A signed code $n$ represents $n/S$, where $S=2^F$. Two's complement gives exactly $2^Q$ codes. Divide its endpoints by $S$:
+\begin{equation}\label{eq:grid}
+ -2^{Q-1}\le n\le 2^{Q-1}-1,\qquad
+ n/S\in[-2^I,\,2^I-2^{-F}].
+\end{equation}
+Neighboring codes differ by one, hence the real resolution is $2^{-F}$. A floating-point exponent lets spacing change with magnitude. The four-bit example below has sixteen uniformly spaced values everywhere within its range.
+\fig{grid}{A Q4/F2 grid, $I=1$. The extreme codes $-8$ and $7$ decode to $-2$ and $1.75$. Each arrow lands on a representable value.}{}
+Multiply $0.30$ by four to obtain $1.20$, round to code 1, then decode to $0.25$. The exact half ties $\pm0.125$ produce $\pm0.5$ in code units and round away from zero. Outside the range, signed saturation returns the nearest endpoint. Overflow is a different event: an intermediate cannot be represented in the C arithmetic type. Clamping the final value cannot repair an earlier overflow. A logical Q8 or Q13 layer in the generated backend still uses \code{int64_t} parameter containers.
+\pg{Follow the units through the C kernel}
+The incoming activation has scale $S_{\rm in}$. The current weights and bias use $S_{\rm out}$. Multiplying two stored integers multiplies their scales, so the accumulator carries $S_{\rm in}S_{\rm out}$. Divide by $S_{\rm in}$ to express the sum in the bias's units. For a positive integer divisor $d$, the rounding helper implements \(\rh(n,d)=\operatorname{sgn}(n)\floor{(|n|+\floor{d/2})/d}\).
+\begin{equation}\label{eq:kernel}
+ \hat z_i=\sat_Q\!\left(\rh\!\left(\sum_k\hat W_{ik}\hat a_k,S_{\rm in}\right)+\hat b_i\right),
+ \qquad \hat a'_i=\max(0,\hat z_i).
+\end{equation}
+\fig{mac}{A complete mixed-scale MAC. For example, weights $0.62$ and $0.25$ give codes 5 and 2; incoming values $0.74$ and $-0.5$ give 3 and $-2$. The accumulator widens before the multiply.}{}
+The placement of rounding is observable. At denominator 4, two contributions of 1 each would separately round to zero. Accumulating first gives $2/4$, a half tie that rounds to one. The activation applies only in a hidden layer; the last layer retains signed logits. The exporter and harnesses share helpers for MAC, division and saturation. Their loops, indexing and selected tensors must still agree \cite{implementation}.
+
+\ch{What decision must survive?}{Property and domain}
+\lead{Being correct at an input, agreeing with another classifier, and keeping a winner on an entire region are three different tests.}
+\fig{boundary}{The zero-score lines before and after weight rounding, adapted from v15 slide 7 \cite{slides}. Inside the shaded wedge the two signs differ. The features are held real to isolate the effect of weight rounding.}{}
+At $(1,1.4)$ the source score is $0.30(1)-0.20(1.4)=+0.02$. With quarter-step weights it becomes $0.25(1)-0.25(1.4)=-0.10$. A threshold at zero changes the class. In a multiclass network the scores are called \emph{logits}. Argmax selects a largest score, possibly using a tie rule. Here target $t$ must strictly exceed each rival $j$, so any tie fails the property.
+\fig{robust}{Left: two infinity-norm boxes about different centers. Right: all six labeled test points can be classified correctly by the line, while the dashed neighborhood of a correctly classified point crosses it.}{}
+For center $x_0$, the clipped box $B=\{x:\max_k|x_k-x_{0k}|\le\epsilon\}\cap D$ allows every coordinate to move up to $\epsilon$ subject to valid feature bounds $D$. Accuracy measures agreement with ground truth on a finite test set. A stable wrong label is possible. Numerical equivalence constrains scores; top-1 equivalence constrains two networks' winners pointwise, even if both winners change together.
+\pg{The two domains in the statement}
+\fig{domains}{Read this map as four distinct objects. The real set is continuous, its encoder image consists of integer points, and the first harness assumes an integer box. The second-to-third step needs a containment argument.}{}
+For a real input $x$, $q(x)$ includes the agreed clipping, normalization, scaling, rounding and saturation. For MNIST the nominal divisor is 255. The low-level entry point, \code{qnn_forward_fixed}, already expects integers. Thus two formally meaningful questions have different starting points:
+\begin{align}
+\forall u\in A^1,\ \forall j\ne t:\quad &\hat y_t(u)>\hat y_j(u),\label{eq:encoded}\\
+\forall x\in B,\ \forall j\ne t:\quad &\hat y_t(q(x))>\hat y_j(q(x)).\label{eq:real}
+\end{align}
+To use the first line for the second, place $u=q(x)$ and check that this substitution satisfies $u\in A^1$. Chapter 14 gives an actual boundary case where this step matters. A box can safely include extra codes; the challenge is excluding a possible encoded input by accident.
+\sub{A quick test of the vocabulary}
+Suppose two floating networks output $(8,2)$ and $(3,1)$ on one example. Their top class agrees; their logits differ. If both switch to class 2 at the same nearby point, they can still be top-1 equivalent on that pair of inputs while losing local robustness of class 1. If a tie $(3,3)$ occurs, a library could choose class 1 but the strict margin theorem would fail.
+\practice{Try it.}{Which statement changes if the device only accepts integer raw pixels? The raw input set $D$ changes. Around a whole pixel, a raw radius of $0.25$ admits no other whole value. A continuous pixel model at the same radius can cross an internal encoding threshold.}
+\src{Evidence: LADC §§2.2–2.3 and 4.1, v15 slides 5–10 and 23 \cite{ladc,slides}.}

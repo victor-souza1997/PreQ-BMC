@@ -1,0 +1,12 @@
+\pg{Two deployed convolution windows, one coefficient}
+In step s4 of the same test chain, the chosen objective has 426 nonzero coefficients on raw L2 outputs. Trace one shared predecessor all the way from the deployed geometry to the checker. L2 reads an $8\times8\times64$ hidden tensor using a $3\times3$ kernel of stride two. Its $4\times4\times192$ output uses channels-last ordering. At predecessor $(y,x,c)=(6,7,5)$ the flattened input index is $(6\cdot8+7)64+5=3525$.
+
+\plate{testoverlap}{View of the lower right corner of the deployed L2 input. The two receptive fields overlap at row 6. Both include input column 7 at kernel offset 1 in the horizontal direction. Dashed cells extending to row or column 8 are skipped by the C loop.}
+At output $(2,3)$ the origin is $(4,6)$ and the kernel offset is $(2,1)$. At output $(3,3)$ the origin is $(6,6)$ and the offset is $(0,1)$. Look at output channel 87 in both windows. For the first, the flattened output row is $(2\cdot4+3)192+87=2199$. The kernel entry is $-7$ and its signed objective coefficient is $-2798$, contributing $19{,}586$. For the second, row 2967 uses weight $71$ at that other offset and coefficient $-3420$, contributing $-242{,}820$. The filter is shared across positions; these two reads access \emph{different taps} of that filter.
+
+There are 19 nonzero products from $(2,3)$ and eight from $(3,3)$ at this same input coordinate. Their subtotals are $478{,}805$ and $-1{,}221{,}136$. Thus
+\[
+ (W^\top a)_{3525}=-742{,}331=256(-2900)+69 .
+\]
+Line 67 of \code{s4_affine_8.c} spells out the 27 products; lines 68--71 check the signed sum, floor $-2900$ and remainder $69$. The archived ESBMC record is \textsc{verified} (2.806 s). The outgoing row therefore uses one term $-2900h_{3525}$. Its nonnegative remainder enters the residual bound. Minimizing the two window contributions independently would destroy their dependence on the same $h_{3525}$.
+\src{L2 deployed C, lines 130--153, especially 141--143; certificate/layers.json; chain 00038, steps s3--s4. The companion trace JSON lists all 27 row indices, weights, coefficients and products.}

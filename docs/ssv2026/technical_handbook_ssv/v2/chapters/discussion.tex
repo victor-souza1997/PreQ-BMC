@@ -1,0 +1,31 @@
+\ch{Soundness concerns and the post-submission audit}{Scientific audit}
+\lead{A missing check is a real proof-coverage defect even when the unchecked equality subsequently turns out to be true.}
+The historical affine renderer could skip a touched input column when its signed products summed to zero. For example, $(-2)+2=0$ still requires checking the underlying terms and their declared column. Python reconstructed the sparse sum, but the original emitted C did not ask ESBMC to verify every such cancellation. The affected claim was completeness of solver checking of the exported affine products. The defect alone exhibits neither a false numerical bound nor a misclassified byte input.
+
+\plate{audit}{Post-submission P2 recovered the omitted checks on the saved test exports. Calls and elapsed times are supplementary to Table IV.}
+Across all seven saved exports, the re-audit reported 1,510 supplementary harnesses across 35 shards and 241.2 summed seconds. For 06267 and 04083 all 241 and 264 supplementary harnesses succeeded. The accepted interpretation relies on historical checks \emph{plus} the supplement. The image counts and original cost table retain their original provenance.
+
+P1 added fixed traversal and step-ID checks; binding of each fact to its own chain, neuron and side; per-shard ownership; root completeness and logit-specific clamp citations; and independent coverage expectations reconstructed from CSR data. Mutation tests rejected skipped layers, wrong-neuron citations, altered harnesses and missing chunks. These were genuine paths by which structural validity could have been overstated. The later checks gave positive evidence for the saved exports. Translation from an assertion label to the intended C expression, interstep arithmetic linkage and Python binding still belong to the trust base.
+\pg{Questions to ask of each weak link}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}YY@{}}\toprule
+Concern & Effect on interpretation & Evidence, remedy and defensible wording\\\midrule
+Translation and linkage & A correct local formula could express the wrong obligation or cite the wrong side. Historical structural omissions weaken completeness. & P1/P2 checked saved structures and covered zero columns. Further assurance requires an independent semantic certificate checker or verified translation.\\
+Parameter binding & Ordered Python comparison covers rows, but independent solver checks cover samples. A parser error can affect the C correspondence. & Identify the SHA-256 and ordered geometry checks. Exhaustive independent equivalence of every C row remains open.\\
+Accumulator safety & Rounding proof assumes its signed-64 envelope; intermediate overflows could invalidate arithmetic reasoning. & Static deployed bound $<2^{35}$ and sampled checks support the domain. A full C overflow proof would strengthen it.\\
+Solver settings & Interval simplification and finite unwinding affect the actual VC. & Profile pinned; 66 sampled pilot checks also passed without interval flags. No complete corresponding test rerun.\\
+Preliminary failures & Abstract endpoint boxes allow spurious margin or witness failures. & State 84 optional failures per certified image and the independently closed 42 relational roots.\\
+Resources and rerun & A memory guard can abort a genuine or an invalid candidate. Changing concurrency changes completion. & Present both 1/80 and 2/80. Completion of sixteen other candidates is unknown.\\
+External validity & A one-byte digital neighborhood and a single CNN/platform leave transformations, camera, systemic safety and other deployments open. & Report one radius, 80 drawn inputs and the actual C/board division. Wider claims require new evidence.\\
+Binary and compact C & Finite logits agree; compilation or a distinct build can differ on untested states. & Claim empirical fidelity. Stronger transfer needs a binary or translation/equivalence argument.\\\bottomrule
+\end{tabularx}\normalsize
+\src{P1 and P2 worktree audit reports; protocol; camera-ready Sections V--VI; v9 backups 40--42 and 47. These are limitations of different claims, not eight independent counterexamples.}
+\ch{Why a bound remains negative}{Relaxation diagnostics}
+\lead{A sharper lower bound of $-647$ is still 648 code units short of the threshold for strict positivity.}
+Intervals make unstable ReLUs common, and independent envelopes allow combinations that cannot occur together. Signed rounding allowances accumulate, conservative clamp rules may discard a useful slope, and large backwards supports multiply opportunities for slack. Even at radius zero a relaxation can be loose if it reuses broad intermediate assumptions.
+
+\plate{partition}{Supplementary validation diagnostics for image 016, competitor 5. These are finder screens. A certificate over a partition would require both children to close, together with coverage of their parent.}
+In two validation diagnostics, singleton controls with fresh bounds lost 184--333 units. With inherited radius-one intermediate bounds the loss was 2,600--4,500. On 016, a changed slope policy and cascading tighter supporting sides improved the c5 bound from $-876$ to $-683$ to $-647$. Partitioning coordinate 371 into $\{14,15\}$ and $\{16\}$ gave $-644$ and $-646$, a worst-child gain of one. Neither met the positive threshold. Additional shared-ancestry relation queries timed out in the recorded original encoding; finite witnesses and algebraic sufficiency did not establish a new certificate.
+
+Standard CROWN chooses valid supports. Optimized slopes tune those supports against an objective; $\alpha$-CROWN optimizes relaxation parameters. In branch-and-bound every surviving child must be bounded or split again. Input splitting divides the byte box; activation splitting fixes a ReLU phase and creates different constraints. $\beta$-CROWN incorporates split constraints into bound propagation. Additional relational facts constrain jointly reachable activations but need proofs of their own. These are distinct improvement paths. The original campaign used the fixed integer finder; the later diagnostics and these research directions add no certified test region.
+

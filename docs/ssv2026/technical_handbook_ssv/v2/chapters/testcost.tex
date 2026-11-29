@@ -1,0 +1,18 @@
+\pg{What the two certified test images cost, layer by layer}
+These totals come directly from the five shard summaries under 005 and 015. Each row groups all chains \emph{owned by that shard}, including work that traverses earlier CNN layers. For example, the L4 shard owns the class-margin roots and their full backward substitutions. It is inappropriate to interpret the L4 time as the time for evaluating a single dense matrix multiplication.
+\begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
+ &\multicolumn{2}{c}{06267, primary}&\multicolumn{2}{c}{04083, after rerun}\\
+Shard & Calls & Summed s & Calls & Summed s\\\midrule
+L0 & 917 & 155.72 & 877 & 269.61\\
+L1 & 4,735 & 1,559.81 & 4,311 & 2,098.42\\
+L2 & 26,701 & 23,959.36 & 27,994 & 43,102.91\\
+L3 & 13,871 & 11,335.48 & 14,949 & 22,519.41\\
+L4 & 2,647 & 5,530.20 & 2,720 & 5,723.85\\\midrule
+All & 48,871 & 42,541 & 50,851 & 73,714\\\bottomrule
+\end{tabular}\end{center}
+The sums in the last row are rounded to seconds as in Table IV. L2 accounts for $56.3\%$ and $58.5\%$ of the respective elapsed-time sums. Test 04083 has about $4.1\%$ more calls than 06267 but about $73.3\%$ more summed seconds. Counting calls alone conceals variation in their cost. The preceding validation figure is useful for recognizing a similar distribution; its counts belong to another image and checker configuration.
+
+The original 015 directory preserves two L4 resource-abort snapshots as well as the final verified shard with 2,720 calls. The primary results snapshot counts 17 checker aborts; its successor has 16 and one additional certificate. The input, candidate and denominator are the same. A resource-limited attempt supplied no proof at the original cutoff. Its eventual completion belongs to the amended report.
+
+\practice{Why did most nominally correct images remain unresolved?}{Fifty-four failed the finder's sufficient margin screen. Conservative independent activation supports and rounding charges can drive a bound through zero, even on a robust input. Another 16 had positive screens but incomplete checking after the rerun. Better slopes or partitions target the first group. More checker resources target the second. Neither intervention was shown to certify the remaining regions.}
+\src{For each image: \code{check_l0/check_summary.json} through \code{check_l4/check_summary.json}, and \code{complete/complete_check_summary.json}. The original box stage, optional failed checks and P2 supplement have separate accounting.}

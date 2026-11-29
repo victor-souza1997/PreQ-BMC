@@ -1,0 +1,56 @@
+% Figure: artifacts of the framework and what establishes each link.
+% Input by capitulos/4-framework.tex inside a figure environment.
+% Line styles carry the meaning (solid, dashed, dotted), not colours.
+% Needs tikz with arrows.meta.
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt,
+                text width=#1, minimum height=9mm},
+    lab/.style={align=left, text width=#1, inner sep=2pt},
+    proved/.style={-{Latex[length=2mm]}, very thick},
+    trusted/.style={-{Latex[length=2mm]}, semithick, dashed},
+    measured/.style={-{Latex[length=2mm]}, semithick, densely dotted},
+  ]
+  % left column: from the source network to the region-level result
+  \node[box=6.0cm] (n) at (0,0)
+    {Source network $\mathcal{N}$ (floating point)};
+  \node[box=6.0cm, very thick] (c) at (0,-2.2)
+    {\textbf{Generated C program} $\widehat{\mathcal{N}}$\\
+     integer parameters, formats, arithmetic};
+  \node[box=6.0cm] (h) at (0,-4.6)
+    {C harnesses: one local obligation each};
+  \node[box=6.0cm] (v) at (0,-6.8)
+    {Verified local obligations};
+  \node[box=6.0cm] (r) at (0,-9.2)
+    {Region-level result:\\ Definition~\ref{def:fw_robustness} on the declared region};
+
+  % right column: execution
+  \node[box=3.4cm] (b) at (8.0,-2.2) {Compiled binary};
+  \node[box=3.4cm] (t) at (8.0,-4.6) {Execution on the host\\ or on the target board};
+
+  \draw[trusted] (n) -- (c);
+  \node[lab=4.6cm, anchor=west] at (0.2,-1.1)
+    {quantization; guides the candidates;\\ no equivalence is claimed};
+
+  \draw[trusted, {Latex[length=2mm]}-{Latex[length=2mm]}] (c) -- (h);
+  \node[lab=4.9cm, anchor=west] at (0.2,-3.4)
+    {deployment identity: same arithmetic\\ in the program and in the harnesses};
+
+  \draw[proved] (h) -- (v);
+  \node[lab=4.6cm, anchor=west] at (0.2,-5.7)
+    {ESBMC: \textsc{Verified} for each obligation};
+
+  \draw[trusted] (v) -- (r);
+  \node[lab=4.9cm, anchor=west] at (0.2,-8.0)
+    {composition and closure; input coverage;\\ accumulator range};
+
+  \draw[trusted] (c) -- node[above] {compiler} (b);
+  \draw[measured] (b) -- (t);
+  \node[lab=2.6cm, anchor=west] at (8.2,-3.4)
+    {equal outputs on a\\ finite set of inputs};
+
+  % legend
+  \draw[proved]   (-3.1,-10.6) -- ++(1.1,0) node[right] {checked by ESBMC};
+  \draw[trusted]  (1.6,-10.6)  -- ++(1.1,0) node[right] {trusted or assumed};
+  \draw[measured] (6.6,-10.6)  -- ++(1.1,0) node[right] {measured};
+\end{tikzpicture}

@@ -1,0 +1,188 @@
+% =====================================================================
+% 000-main-draft.tex -- parallel entry point for the integrated dissertation
+%
+% Created 2026-11-17 (Step 1 of docs/dissertation_edit_plan.md).
+% 000-main.tex and the original chapter files are NOT modified and are
+% NOT read by this file, except for the front matter and the glossary.
+%
+% Differences from 000-main.tex:
+%   - class option msc (master's dissertation) instead of mscexam;
+%   - English stated explicitly as the main babel language;
+%   - duplicate package loads removed (same packages, same order);
+%   - \sug and sugblock for editorial suggestions in blue;
+%   - tikz, for the figures of Chapter 4;
+%   - internal links and citations in dark green (see hyperref below);
+%   - notation macros moved here from capitulos/3-metodologia.tex;
+%   - eight new chapter files and two appendix files.
+%
+% Do NOT \input capitulos/3-metodologia.tex from this file: its lines
+% 216-220 define \fmt, \Abox, \Gbox, \dbud and \Nfp with \newcommand,
+% which stops with "Command ... already defined" after this preamble.
+% =====================================================================
+\documentclass[msc]{cls_bst/cls_file_ufam_v2}
+
+% PARA DEFESA DE DISSERTAÇÃO DE MESTRADO USE   : msc
+% PARA DEFESA DE QUALIFICAÇÃO DE MESTRADO USE  : mscexam
+
+% PARA DEFESA DE TESE DE DOUTORADO USE         : dsc
+% PARA DEFESA DE QUALIFICAÇÃO DE DOUTORADO USE : dscexam
+
+% Preamble (antes do \begin{document})
+\usepackage{ltablex,booktabs,ragged2e,array}
+\keepXColumns
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X} % coluna que wrapa
+\newcolumntype{C}[1]{>{\Centering\arraybackslash}p{#1}} % coluna centralizada de largura fixa
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+
+%% pacotes e sets
+%\usepackage{lscape}
+\usepackage{pdflscape}
+% The class already loads babel with [brazil, english]; the last option
+% is the main language. Same order here, so the document language is
+% English and Portuguese stays available for the cover and the Resumo.
+\usepackage[brazil,english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{epstopdf}
+%\usepackage{subfigure}
+\usepackage{subcaption}
+\usepackage{epsfig}
+\usepackage{longtable}
+\usepackage{setspace}
+\usepackage{rotating}
+\usepackage{graphicx}
+\usepackage{dsfont}
+\usepackage{enumerate}
+\usepackage{amsmath}
+\usepackage{color}
+\usepackage{bbm}
+\usepackage{amssymb}
+\usepackage[final]{pdfpages}
+%\usepackage[number=none]{glossary}
+\usepackage[noredefwarn]{glossaries}
+%\usepackage[acronym]{glossaries}
+\usepackage{float}
+\usepackage{multirow,colortbl}
+\usepackage{hhline}
+\usepackage{makecell}
+\usepackage{nomencl}
+\usepackage[mathletters]{ucs}
+\usepackage{comment}
+\usepackage[dvipsnames]{xcolor}
+%% pacote para hyperlinks
+\usepackage{listings}
+
+\usepackage{amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{geometry}
+\usepackage{amsthm}   % Para o ambiente de teoremas/lemas
+
+% Defining the style for the Definition block
+\newtheorem{definition}{Definition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+
+\geometry{margin=1in}
+
+% ---------------------------------------------------------------------
+% Editorial suggestions (draft only): new or proposed text prints in blue.
+%   \sug{...}   inside one paragraph. \textcolor cannot contain a blank
+%               line, so \sug stops with "Paragraph ended before
+%               \@textcolor was complete" if its argument has one.
+%   \begin{sugblock} ... \end{sugblock}
+%               for several paragraphs, lists, displayed equations,
+%               lemmas and algorithms. Inside a table or figure float,
+%               LaTeX resets the color: put \color{blue} after
+%               \begin{table} or \begin{figure}.
+% ---------------------------------------------------------------------
+\newcommand{\sug}[1]{\textcolor{blue}{#1}}
+% Directly after a heading, the \nobreak keeps LaTeX from breaking the
+% page between the heading and the first blue paragraph.
+\makeatletter
+\newenvironment{sugblock}{\par\color{blue}\if@nobreak\nobreak\fi}{\par}
+\makeatother
+
+% Figures of Chapter 4 are drawn with TikZ (figuras/4-framework/*.tex).
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,fit}
+
+% ---------------------------------------------------------------------
+% Notation macros, moved from capitulos/3-metodologia.tex (lines 216-222).
+% There they are used only inside a commented-out block, so no rendered
+% text depends on the old definitions. \fmt and \Nfp are aligned with
+% the notation of docs/dissertation_structure.md, Section 7 (conflict
+% C-07). The original definitions were:
+%   \fmt{l} = \langle n^{[l]}, i^{[l]}, f^{[l]}\rangle
+%   \Nfp{l} = \widehat{N}^{[l]}_{\mathit{fp}}
+% ---------------------------------------------------------------------
+\newcommand{\fmt}[1]{\ensuremath{\langle I^{[#1]}, F^{[#1]}\rangle}}
+\newcommand{\Abox}[1]{\ensuremath{\mathcal{A}^{[#1]}}}
+\newcommand{\Gbox}[1]{\ensuremath{\mathcal{G}^{[#1]}}}
+\newcommand{\dbud}[1]{\ensuremath{\delta^{[#1]}}}
+\newcommand{\Nfp}[1]{\ensuremath{\widehat{\mathcal{N}}^{[#1]}_{\mathrm{fp}}}}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+% Links and citations are dark green in the draft so that they cannot be
+% confused with blue suggestions. 000-main.tex uses blue for both.
+\usepackage[
+    colorlinks=true,       % Ativa links coloridos em vez de caixas
+    linkcolor=OliveGreen,  % Cor dos links internos (ex: sumário)
+    citecolor=OliveGreen,  % Cor dos links de citação
+    urlcolor=magenta,      % Cor dos links externos (URLs)
+     pagebackref=true,
+]{hyperref}
+
+
+
+\makenomenclature
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2} %where 3
+\setcounter{chapter}{0}
+\setlength{\parindent}{1.25cm}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% LISTA DE SIGLAS
+\makeglossaries
+\input{capitulos/0-glossary}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Front matter: the existing file, unchanged. It is rewritten in Step 8
+% as a separate file, so that 000-main.tex keeps its own version.
+\input{capitulos/0-capa_n_contra}
+\renewcommand{\glossaryname}{List of Acronyms}
+\printglossaries
+\mainmatter
+
+\input{capitulos/1-introduction}
+\input{capitulos/2-background}
+\input{capitulos/3-related-work}
+\input{capitulos/4-framework}
+\input{capitulos/5-study-a-synthesis}
+\input{capitulos/6-study-b-cnn}
+\input{capitulos/7-discussion}
+\input{capitulos/8-conclusion}
+
+%% Referencias
+% Only cited works are listed. (The Step 1 skeleton used \nocite{*}
+% because it had no citation; Chapter 4 now cites, so it was removed.)
+%\bibliographystyle{cls_bst/bst_ufam}
+% Troca o estilo para (author, ano)
+\bibliographystyle{apalike}
+\bibliography{referencias}
+
+%% apêndice
+\appendix
+\input{capitulos/A-preliminary-results}
+\input{capitulos/B-publications}
+
+\end{document}

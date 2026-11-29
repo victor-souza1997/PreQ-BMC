@@ -1,0 +1,60 @@
+\ch{DeepPoly and forward reachability}{Forward analysis}
+\lead{Instead of asking where one input goes, ask where an entire set of inputs could go.}
+A concrete state records the actual value of every neuron for one input. The set of reachable states contains exactly those simultaneous values produced by the network prefix. It can have an inconvenient shape, even for two neurons. An abstract state gives a cheaper description, such as one interval per coordinate or a pair of symbolic linear bounds. It is \emph{sound} when it contains every reachable state. A proof procedure is \emph{incomplete} if a true property can escape proof because the enclosure is too loose.
+\fig{abstract}{Left: every blue point lies in the dashed box, which also admits the red cross. Right: the two copies of $x$ must agree; the box forgets their shared origin.}{}
+Let $x\in[0,1]$. Write $u=x$, $v=x$. With independent endpoint ranges, $u-v\in[-1,1]$; keeping both expressions in the same $x$ gives $x-x=0$ exactly. Intervals are individually correct in both coordinates. The extra values appear when one combines coordinates independently.
+
+For an affine row, positive coefficients multiply lower bounds to give a lower estimate; negative coefficients multiply upper bounds. Reverse the choices for the upper estimate. DeepPoly keeps symbolic affine expressions as well as numerical endpoints \cite{deeppoly}. Substituting earlier relations into later ones can preserve some dependencies. Nonlinear operations introduce additional approximations. Passing a bound forward is safe only if the actual computation stays inside it.
+\practice{Before looking ahead.}{If the target's lower bound exceeds every rival's upper bound, could a reachable rival still win? If the bounds overlap, must some rival win? Only the first question has a definite negative answer from the bounds.}
+\pg{Derive the relaxation at a ReLU}
+For $z\in[l,u]$, the function is exactly zero when $u\le0$, and exactly $z$ when $l\ge0$. For $l<0<u$ the graph bends. The chord joining $(l,0)$ to $(u,u)$ has slope $u/(u-l)$ and is above both pieces:
+\begin{equation}\label{eq:relu}
+0\le h=\relu(z),\quad z\le h,\quad h\le\frac{u}{u-l}(z-l).
+\end{equation}
+Thus $0$ and $z$ are possible affine lower bounds. A DeepPoly transformer can select a lower line while keeping a single affine upper line; the concrete ReLU satisfies both lower inequalities. With $l=-1,u=3$, the upper line allows $h=0.75$ at $z=0$, though the true output there is zero.
+\fig{relu}{Stable phases are exact. In the unstable phase the solid curve is the concrete ReLU and the dashed chord is the upper relaxation. The dotted line illustrates the identity lower bound.}{}
+\fig{forward}{A forward calculation with one unstable hidden neuron. A numeric screen can already prove $4>3$; the symbolic forms also retain information for the backward pass.}{}
+PreQ-BMC passes the numerical pre-activation bounds, center values, and affine expressions in the original inputs to the MILP. The historical gate compares target lower $\ge$ maximum rival upper. Equality would permit a tie under the strict property. The recorded minimum source bound gaps were positive: 1.4033 on Iris, 3.1746 on MNIST and 4.7128 on Seeds, in their own model units \cite{audit}. Ordinary NumPy propagation on stored coefficients also leaves a gap to a bit-exact proof of IEEE floating-point execution. Source eligibility and certification of integer C are distinct steps.
+
+\ch{Preimages and backward search}{Backward search}
+\lead{A downstream requirement can tell you which earlier states are worth aiming for.}
+For $f(x)=2x+1$, suppose the desired output is $[3,5]$. Write the requirement on $x$: $3\le2x+1\le5$. Subtract one, then divide by the positive two. The answer is $1\le x\le2$. More generally $f^{-1}(O)=\{x:f(x)\in O\}$. The notation denotes a \emph{set}. ReLU has no unique inverse at zero, but its preimage of $\{0\}$ is the entire nonpositive half-line.
+\fig{inverse}{Left: intercept the output band and project back onto the input axis. Right: a reachable blue segment lies in the orange safe halfspace $h_1+h_2>1$; the dashed boundary is excluded. Forward and backward sets answer different questions.}{}
+If two scores are $(h_1+h_2,1)$, the safe real hidden set is the halfspace above the diagonal. Any box wholly inside it suffices; many hidden points in that halfspace may never be reached. If the proposed region bounds \emph{pre-activations}, the suffix whose preimage is sought includes the current layer's ReLU.
+\fig{backward}{The directions of reasoning in Quadapter-inspired synthesis, adapted conceptually from Zhang et al. \cite{quad}. PreQ-BMC uses integer C checks to accept a candidate on the forward pass.}{}
+Working backwards targets the parts of activation space that protect the decision. Without this guidance a fixed quantized candidate could still be checked directly. The procedure would lose its property-directed way of selecting intermediate targets.
+\pg{What the historical optimization actually asks}
+A linear program chooses real decision variables subject to linear constraints and minimizes or maximizes a linear objective. A mixed-integer linear program (MILP) also allows discrete choices. For example, a binary variable can choose an active or inactive ReLU phase; finite pre-activation bounds give valid constants for its linear inequalities. CBC is the numerical optimizer used through the historical backend.
+\fig{expansion}{An illustrative scalar expansion. Minimize $s\in[0,100]$ subject to $-s\le z\le1+s$ and $z\ge2$. The first feasible violation occurs at $s=1,z=2$. Including that boundary in a closed proposed region would include the violation.}{}
+In \code{underPreImageMILP}, one common scale $s\in[0,100]$ expands the \emph{symbolic} lower and upper expressions around their nominal bounds. For neuron $i$ the lower relaxation grows as $s\max(c_i-l_i,0.001)$ and the upper as $s\max(u_i-c_i,0.001)$. Bounds depend on the same original input. The formulation constrains a pre-activation between these expressions, applies the ReLU phase constraints and links it to the next affine layer. At the last step it seeks a rival reaching the target plus a tolerance; internally it encodes a disjunction of downstream bound violations. It minimizes the scale at which such a violation becomes feasible. There is also a capped-expansion path following proven infeasibility \cite{implementation}.
+ 
+The scalar plot shows the role of the objective; it is not an execution of that multi-neuron formulation. Three details matter when defending the result. A smallest violating scale can include the violating boundary. A numerical tolerance can distinguish a strict tie differently from the target property. Projecting input-dependent constraints into independent neuron endpoints can lose their joint relation. For example, the projections of $(h,h)$ for $h\in[0,1]$ permit $(0,1)$.
+ 
+The ideal goal is a sufficient subset of the real suffix preimage. The stored numerical proposal guides synthesis; acceptance on the tightened path depends on the downstream integer obligations. A poor proposal can reject a safe format. It cannot substitute for checking the final C margins.
+
+\ch{From a proposal to a fixed-point format}{Budget and search}
+\lead{A real interval and an integer assertion use different units. First translate the interval; then ask how much allowance the candidate needs.}
+\fig{lattice}{For $P=[0.1,1.2]$ and $S=8$, $SP=[0.8,9.6]$. Integer codes inside it are 1 through 9. The outward hull is 0 through 10. A budget of three produces the lower target on the diagram.}{}
+The code computes $\widehat P=[\floor{Sp^-},\ceil{Sp^+}]$. Code 10 decodes to $10/8=1.25$, outside the original $P$. Outward rounding encloses the real interval at integer endpoints. To accept only codes that decode inside it would require the inward endpoints $\ceil{Sp^-}$ and $\floor{Sp^+}$.
+ 
+The allowance $\delta$ is measured in \emph{output codes}. Deflate inward:
+\begin{equation}\label{eq:deflate}
+ T=[\widehat P^-+\delta,\widehat P^+-\delta],\qquad
+ T\oplus[-\delta,\delta]=\widehat P\quad\text{if }T\ne\varnothing .
+\end{equation}
+Here $\oplus$ adds all allowed offsets. With $[0,10]$ and $\delta=3$, $T=[3,7]$; expand and the outer endpoints return to $0$ and $10$. With $[2,5]$ and $\delta=2$, $T=[4,3]$ is empty: stop before a C claim can be made. In the first case the C assertion compares against the \emph{expanded} interval. The budget therefore changes which candidates reach verification, while canceling from the final target-membership comparison for a given nonempty target.
+\practice{At the board.}{Point first to a real endpoint, then to an integer code, then decode that code. This three-step check catches an easy but invalid implication from a successful integer assertion back to real preimage membership.}
+\pg{Derive all three terms in output codes}
+Let $A_k=[L_k,U_k]$ be the predecessor integer interval and $M_k=\max(|L_k|,|U_k|)$. Let $\delta_k^{\rm in}$ bound an inherited deviation in input codes. For row $i$, the budget used by the derived mode is
+\begin{equation}\label{eq:budget}
+\delta_i=\ceil{\frac{\sum_k M_k}{2S_{\rm in}}}+1+
+\ceil{\frac{S_{\rm out}}{S_{\rm in}}\sum_k |W_{ik}|\,\delta_k^{\rm in}} .
+\end{equation}
+\textbf{Weights.} An unclipped nearest-rounded weight deviates by at most $1/(2S_{\rm out})$ in real units. Multiply by the largest decoded input magnitude $M_k/S_{\rm in}$, sum the contributions and convert back to output codes by multiplying by $S_{\rm out}$. Round the bound up.
+ 
+\textbf{Rescale and bias.} The rounded division of the accumulated sum can cost half an output code. Quantizing the bias can cost another half. Together they cost at most one if the bias is representable without clipping.
+ 
+\textbf{Previous deviations.} Divide each inherited error by $S_{\rm in}$, multiply by the magnitude of the stored real weight, then multiply the sum by $S_{\rm out}$. Absolute values prevent cancellation in a worst-case bound. The historical routine uses exact rational conversions of the stored weights for this calculation. ReLU is 1-Lipschitz. A saturating transition compared with a real reference outside its range needs a separate clipping argument.
+\fig{budget}{A unit check with $S_{\rm in}=4$, $S_{\rm out}=8$, $M=(3,2)$, $W=(0.5,-0.25)$ and $\delta^{\rm in}=(1,0)$. The three labeled terms are added.}{}
+\fig{search}{Illustrative depth-first search with two candidate fractional widths per layer. A rejected target and a timeout leave different evidence; both can exhaust a branch. Formats are shared across a layer's blocks.}{}
+The LADC configuration tries fractional widths 3 through 40. A range-derived integer-width floor may be raised; witness feedback can alter the candidate sequence. A verified hidden candidate advances the search. If no later candidate works, backtrack. A timeout at a smaller width cannot establish its infeasibility, nor does the first accepted vector minimize total packed storage.

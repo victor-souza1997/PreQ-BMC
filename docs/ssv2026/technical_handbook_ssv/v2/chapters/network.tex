@@ -1,0 +1,47 @@
+\ch{Convolution, weight sharing and the GTSRB CNN}{CNN mechanics}
+\lead{A filter uses the same list of weights in several places. This saves parameters and creates dependencies.}
+Use stride one and no padding. In the common CNN convention the kernel is applied directly, without reversing its indices. Multiply the four entries in each patch by the same $2\times2$ kernel and add. For the matrix in \Fref{patch}, the four calculations in row-major order are
+\[
+\begin{aligned}
+ 1(1)+2(-1)+3(2)+1(0)&=5,& 2(1)+0(-1)+1(2)+2(0)&=4,\\
+ 3(1)+1(-1)+0(2)+2(0)&=2,& 1(1)+2(-1)+2(2)+4(0)&=3.
+\end{aligned}
+\]
+\plate{patch}{One input, one shared kernel and all four outputs. The outline marks the first receptive field. Adjacent windows use some of the same entries.}
+A stride moves the kernel origin by a fixed offset. Padding defines how positions outside the input contribute; zero padding contributes zero. A bias adds the same offset at every location of an output channel. An output feature map is the spatial array produced by one filter. ReLU keeps its positive values and replaces its negative values by zero.
+
+\plate{channels}{One output can also mix channels. Channel A uses kernel $[1,0;0,1]$, channel B uses $[0,1;1,0]$. The two dot products and one bias produce 6.}
+\pg{Shape, indexing and the selected model}
+\plate{architecture}{Geometry of the selected five-layer CNN from the search configuration and the reported output counts. HWC means height, width, channel.}
+For one output channel $o$ at $(p,q)$, an affine row accumulates
+\[
+ b_o+\sum_{i,j,d} K_{i,j,d,o}\,x_{sp+i-P_h,sq+j-P_w,d}.
+\]
+Here $s$ is the stride and $P_h,P_w$ the before-padding offsets. Multiple output channels have distinct filters. A depthwise filter operates independently on its corresponding channel. The SSV pooling stage is a learned depthwise affine operation, followed by the usual hidden activation. Flattening gives the dense classifier a fixed index for each of the 768 final features; the order must match the deployed arrays.
+
+The paper reports 14,123 layer outputs and 307,211 stored parameter values. In the pinned C, L3 (lines 158--184) is a convolution with a $2\times2\times192\times192$ HWIO tensor. Its 147,456 stored weights include just 767 nonzeros, all on matching channel pairs. This implements depthwise behavior using dense channel storage. Stored weights plus biases per stage are 1,824, 13,888, 110,784, 147,648 and 33,067. Their sum reproduces 307,211. The final dense loop starts at line 186.
+\src{Paper Section IV; candidate conv24\_64\_192\_dwpool43 in the depthwise search configuration; ordered row reconstruction in the deployment binder.}
+\ch{Fixed-point arithmetic in the reference C}{Integer inference}
+\lead{Three things have different units: a stored code, the value it represents and a product before rescaling.}
+A signed Q7.8 value uses a sign bit, seven integer-magnitude positions and eight fractional positions. Code $n$ represents $n/256$. The smallest and largest codes are $-32768$ and $32767$, giving the real endpoints $-128$ and $127.99609375$. The spacing is $1/256$. The reference uses 64-bit storage and the compact build uses 16-bit storage for these codes. The arithmetic format is the same.
+
+\begin{equation}
+t_i=\sum_j W_{ij}h_j,\quad r_i=\rh(t_i/256)+b_i,\quad
+z_i=\sat_{16}(r_i),\quad h_i=\max(0,z_i).
+\label{eq:mac}\end{equation}
+Weights, activations and biases here are codes. Products live at scale $256^2$. The bias has scale $256$, so add it \emph{after} rescaling. The signed wide accumulator implements the sum before rounding. At the final layer use $z_i$ directly. Rounding half away from zero maps $128/256$ to $1$ and $-128/256$ to $-1$. For instance a bias can make an otherwise positive dot product yield an inactive hidden unit.
+\plate{mac}{One complete illustrative hidden computation. Reading the numbers as decoded reals before adding the bias would mix scales.}
+\pg{Rounding, saturation and the accumulator envelope}
+\plate{round}{Both half ties reach the half-step error magnitude. The left plot is in output-code units; the right plot is in accumulator units.}
+\begin{equation}e(t)=256\rh(t/256)-t,\qquad -128\le e(t)\le128 .\label{eq:round}\end{equation}
+With positive denominator, magnitude rounding adds half the denominator, divides and restores the sign. The deployed helper promotes operations to signed 128-bit arithmetic. The shared rounding harness takes a symbolic signed 64-bit numerator and widens it before evaluation. This is sufficient only if every deployed dot product fits that domain.
+\begin{lstlisting}[language=C]
+// Arithmetic kernel, expressed for the fixed divisor 256.
+if (num >= 0) return (num + 128) / 256;
+return -(((-num) + 128) / 256);
+\end{lstlisting}
+The reported maximum static layer envelope is $33{,}948{,}696{,}576 < 2^{35}$. It is a Python-computed magnitude bound. For example, a row-level bound can sum $|W_{ij}|\,\max |h_j|$ across products, which also bounds every partial sum by the triangle inequality. The scope of the formal rounding lemma and the justification that a concrete accumulator is in scope are distinct parts of the argument.
+
+Clamping maps $40{,}000$ to $32{,}767$ and $-40{,}000$ to $-32{,}768$. It prevents values outside the output format from propagating, but it can turn two distinct raw scores into the same final logit. Chapter~16 makes this a separate proof condition.
+\src{Paper Section III-B; generated pilot header; arithmetic kernel and static envelope in the fixed-point backend; v9 slides 8, 38 and 47.}
+

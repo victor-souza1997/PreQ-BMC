@@ -1,0 +1,1126 @@
+% LADC 2026 -- PreQ-BMC presentation, Beamer version of LADC2026_PreQ-BMC_UFAM_v15.pptx
+% Build: latexmk -pdf main.tex      Speaker notes: see README.md
+\documentclass[aspectratio=169,10pt,t]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=.92]{helvet}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{tikz,booktabs,array,tabularx,listings}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,shapes.geometric}
+\usefonttheme[onlymath]{serif}
+% speaker-notes build: pdflatex -jobname=notes "\def\shownotes{}\input{main}"
+\ifdefined\shownotes\usepackage{pgfpages}\setbeameroption{show notes on second screen=right}\setbeamertemplate{note page}{\vskip4mm\footnotesize\insertnote}\fi
+
+% ------------------------------------------------------------------ palette (same hex values as the PPTX builder)
+\definecolor{ladctext}{HTML}{222222}
+\definecolor{ladcblue}{HTML}{2B5C9E}
+\definecolor{ladcnavy}{HTML}{1F3A68}
+\definecolor{ladcgreen}{HTML}{2E7D4F}
+\definecolor{ladcamber}{HTML}{A0660A}
+\definecolor{ladcgrey}{HTML}{5C5C5C}
+\definecolor{ladclight}{HTML}{B3B7C6}
+\definecolor{ladccard}{HTML}{EEF2F8}
+\definecolor{ladcline}{HTML}{C9D2E3}
+\definecolor{ladcgreentint}{HTML}{EAF4EE}
+\definecolor{ladcambertint}{HTML}{FBF3E6}
+\definecolor{ladcrow}{HTML}{F4F6FA}
+
+% ------------------------------------------------------------------ frame furniture
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=6mm,text margin right=6mm}
+\setbeamercolor{normal text}{fg=ladctext}
+\setbeamercolor{frametitle}{fg=ladcnavy}
+\setbeamerfont{frametitle}{size=\fontsize{15}{17},series=\bfseries}
+\setbeamertemplate{headline}{\vbox to 5.5mm{}}
+\setbeamertemplate{footline}{\vbox to 8.5mm{}}
+\setbeamertemplate{frametitle}{\vskip.6mm\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par\vskip1.6mm}
+\setbeamertemplate{itemize item}{\small\raise.15ex\hbox{\textbullet}}
+\setbeamercolor{itemize item}{fg=ladctext}
+\setlength{\parskip}{0pt}
+
+% \meta{SECTION LABEL}{footer source}: set before each frame; an empty label hides the label,
+% an empty source hides the footer. \nologo hides the SBC logo on the next frame.
+\newif\ifladclogo
+\def\ladclabel{}\def\ladcsrc{}
+\newcommand{\meta}[2]{\gdef\ladclabel{#1}\gdef\ladcsrc{#2}\global\ladclogotrue}
+\newcommand{\nologo}{\global\ladclogofalse}
+\newcommand{\backupsrc}{J. V. L. de Souza et al.\ \textperiodcentered\ LADC 2026}
+\setbeamertemplate{background}{%
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \useasboundingbox (0,0) rectangle (160,90);
+    \ifx\ladclabel\empty\else
+      \node[anchor=north west,inner sep=0,font=\fontsize{5}{6}\selectfont\bfseries,text=ladcgrey] at (6,88.2) {\ladclabel};\fi
+    \ifladclogo
+      \node[anchor=north east,inner sep=0] at (155,85) {\includegraphics[height=7.5mm]{figures/sbc_logo.png}};\fi
+    \ifx\ladcsrc\empty\else
+      \draw[ladcline,line width=.3pt] (6,7.2) -- (154,7.2);
+      \node[anchor=west,inner sep=0,font=\fontsize{4.6}{5.5}\selectfont,text=ladcgrey] at (6,4.4) {\ladcsrc};
+      \node[anchor=east,inner sep=0,font=\fontsize{5}{6}\selectfont,text=ladcgrey] at (154,4.4) {\insertframenumber};\fi
+  \end{tikzpicture}}
+
+% ------------------------------------------------------------------ helpers
+\newcommand{\dt}{\ \textperiodcentered\ }
+\newcommand{\hl}[1]{\textcolor{ladcblue}{\bfseries #1}}
+\newcommand{\nv}[1]{\textcolor{ladcnavy}{\bfseries #1}}
+\newcommand{\gr}[1]{\textcolor{ladcgreen}{\bfseries #1}}
+\newcommand{\am}[1]{\textcolor{ladcamber}{\bfseries #1}}
+\newcommand{\gy}[1]{\textcolor{ladcgrey}{#1}}
+\newcommand{\Lsup}[1]{^{[#1]}}
+\newcommand{\Ain}[1]{A_{\mathrm{in}}^{[#1]}}
+\newcommand{\Gpre}[1]{G_{\mathrm{pre}}^{[#1]}}
+\newcommand{\Gact}[1]{G_{\mathrm{act}}^{[#1]}}
+\newcommand{\Nhat}{\hat N}
+\newcommand{\Beps}{B_\varepsilon(x_0)}
+\newcommand{\relu}{\mathrm{ReLU}}
+\newcommand{\tH}[1]{\textcolor{white}{\bfseries #1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\tabsetup}{\renewcommand{\arraystretch}{1.45}\setlength{\tabcolsep}{5pt}\rowcolors{2}{white}{ladcrow}}
+\newcommand{\headrow}{\rowcolor{ladcnavy}}
+
+\tikzset{
+  card/.style={draw=ladcnavy,fill=ladccard,line width=.6pt,align=center,text=ladcnavy,font=\footnotesize\bfseries,inner sep=3pt},
+  gcard/.style={card,draw=ladcgreen,fill=ladcgreentint,text=ladcgreen},
+  wcard/.style={card,fill=white},
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]},line width=.8pt,draw=ladcnavy},
+  garr/.style={arr,draw=ladcgreen},
+  neuron/.style={circle,draw=ladcnavy,line width=.6pt,minimum size=2.9mm,inner sep=0,fill=white},
+  edge/.style={draw=ladclight,line width=.35pt},
+  dot/.style={circle,fill=#1,inner sep=0,minimum size=1.4mm},
+}
+\lstset{basicstyle=\ttfamily\fontsize{6.4}{7.6}\selectfont,columns=fullflexible,keepspaces=true,
+  backgroundcolor=\color{ladcrow},frame=single,rulecolor=\color{ladcline},xleftmargin=4pt,xrightmargin=4pt,
+  showstringspaces=false,commentstyle=\color{ladcgrey},keywordstyle=\color{ladcnavy}\bfseries,language=C,
+  morekeywords={__int128}}
+
+\raggedright
+\begin{document}
+
+% ================================================================== 1 title
+\meta{}{}\nologo
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay,x=1mm,y=1mm]
+  \node[anchor=north west,inner sep=0] (sbc) at ([xshift=6mm,yshift=-6mm]current page.north west) {\includegraphics[height=14mm]{figures/sbc_logo.png}};
+  \node[anchor=west,text=ladcnavy,font=\scriptsize\bfseries] at ([xshift=3mm]sbc.east) {15th Latin-American Symposium on Dependable and Secure Computing (LADC 2026)};
+  \node[anchor=north west,align=left,text width=100mm,text=ladcnavy,font=\fontsize{15}{18}\selectfont\bfseries,inner sep=0] (title) at ([xshift=6mm,yshift=-27mm]current page.north west)
+    {Preimage-Guided Bit-Precise Verification of Fixed-Point Quantized Neural Networks};
+  \node[anchor=north west,align=left,text width=120mm,font=\footnotesize,inner sep=0] (auth) at ([yshift=-5mm]title.south west)
+    {João Victor L. de Souza$^{1,2}$, Janislley O. de Sousa$^{1,2}$, Iury V. de Bessa$^{1}$, Eddie B. L. Filho$^{1,3}$, Lucas C. Cordeiro$^{1,4}$};
+  \node[anchor=north west,align=left,text width=120mm,font=\fontsize{5.5}{6.6}\selectfont,text=ladcgrey,inner sep=0] (aff) at ([yshift=-2.5mm]auth.south west)
+    {$^1$ Federal University of Amazonas (UFAM), Manaus, Brazil\\ $^2$ Sidia Institute of Science and Technology, Manaus, Brazil\\
+     $^3$ TPV Technology, Manaus, Brazil\\ $^4$ University of Manchester, Manchester, United Kingdom};
+  \node[anchor=north west,inner sep=0] (ufam) at ([yshift=-4mm]aff.south west) {\includegraphics[height=9mm]{figures/ufam_logo.png}};
+  \node[anchor=west,text=ladcnavy,font=\scriptsize\bfseries] at ([xshift=2mm]ufam.east) {Universidade Federal do Amazonas (UFAM)\dt Manaus, Amazonas, Brazil};
+\end{tikzpicture}
+\note{00:00--00:20 \dt 20 s\par
+A network can make one decision in floating point and another in its fixed-point C implementation. In this work we select layer formats and ask whether the resulting C program preserves a classification throughout an input region.}
+\end{frame}
+
+% ================================================================== 2 agenda
+\meta{}{\backupsrc}
+\begin{frame}{Agenda}
+\vskip6mm\hskip14mm
+\begin{tabular}{@{}>{\color{ladcblue}\fontsize{14}{16}\selectfont\bfseries}r@{\hskip5mm}>{\normalsize}l@{}}
+1 & Introduction and Motivation\\[2.2mm]
+2 & Theoretical Background\\[2.2mm]
+3 & Related Work\\[2.2mm]
+4 & Proposed Methodology\\[2.2mm]
+5 & Experimental Evaluation and Results\\[2.2mm]
+6 & Limitations and Future Work\\[2.2mm]
+7 & Conclusions
+\end{tabular}
+\note{00:20--00:40 \dt 20 s\par
+I'll start with the constraints on an embedded classifier, then introduce the arithmetic and robustness property. After placing the work in context, I'll explain the proposed method, the experiments, and the scope of the results. Our running example is a handwritten digit.}
+\end{frame}
+
+% ================================================================== 3
+\meta{INTRODUCTION AND MOTIVATION}{Illustrative deployment\dt MNIST image \copyright\ Y. LeCun \& C. Cortes\dt inverted grayscale\dt CC BY-SA 3.0}
+\begin{frame}{Embedded Inference Under Resource Constraints}
+\vskip5mm
+\begin{columns}[T]
+\column{.42\textwidth}\centering
+  \includegraphics[height=38mm]{figures/mnist_test3.png}\\[2mm]
+  {\scriptsize\gy{MNIST test image 3\dt label 0}}
+\column{.52\textwidth}
+  \vskip3mm
+  {\footnotesize\hl{Imagine a battery-powered digit reader}}\\[4mm]
+  {\large A local prediction has to fit the device's memory, compute and energy budgets.}\\[6mm]
+  {\large\hl{Which decision will the deployed arithmetic return?}}
+\end{columns}
+\note{00:40--01:20 \dt 40 s\par
+Imagine a battery-powered reader that recognizes handwritten digits locally. The zero on the slide is an actual input from our evaluation. A device has to store the parameters and intermediate activations, fetch weights and carry out multiply--accumulates. These operations draw on its memory, compute and energy budgets. The study itself evaluates the network and its generated C.\par
+For this image the program receives 784 input values and returns one class. Several compression techniques can reduce the resources needed between those two steps.}
+\end{frame}
+
+% ================================================================== 4
+\meta{INTRODUCTION AND MOTIVATION}{Illustrative network and weights\dt Dantas et al.\ [7]\dt LADC \S2}
+\begin{frame}{Model Compression for Embedded Inference}
+\vskip2mm
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % three small networks, each 2.4 cm wide, columns 5 cm apart
+  \foreach \ox/\name in {0.6/A,5.6/B,10.6/C}{
+    \foreach \i/\y in {1/0.55,2/0,3/-0.55}{\coordinate (\name i\i) at (\ox,\y);}
+    \coordinate (\name o) at (\ox+2.4,0);}
+  % A: pruned 3-3-1
+  \foreach \i/\y in {1/0.55,2/0,3/-0.55}{\coordinate (Ah\i) at (1.8,\y);}
+  \foreach \a/\b in {i1/h1,i1/h2,i2/h2,i3/h2,i3/h3}{\draw[ladcnavy,line width=.5pt] (A\a) -- (A\b);}
+  \foreach \h in {1,2,3}{\draw[ladcnavy,line width=.5pt] (Ah\h) -- (Ao);}
+  % B: narrower 3-2-1
+  \coordinate (Bh1) at (6.8,0.28); \coordinate (Bh2) at (6.8,-0.28);
+  \foreach \i in {1,2,3}{\foreach \h in {1,2}{\draw[ladcnavy,line width=.5pt] (Bi\i) -- (Bh\h);}}
+  \foreach \h in {1,2}{\draw[ladcnavy,line width=.5pt] (Bh\h) -- (Bo);}
+  % C: full 3-3-1, one quantized weight highlighted
+  \foreach \i/\y in {1/0.55,2/0,3/-0.55}{\coordinate (Ch\i) at (11.8,\y);}
+  \foreach \i in {1,2,3}{\foreach \h in {1,2,3}{\draw[ladcnavy,line width=.5pt] (Ci\i) -- (Ch\h);}}
+  \foreach \h in {1,2,3}{\draw[ladcnavy,line width=.5pt] (Ch\h) -- (Co);}
+  \draw[ladcgreen,line width=1.8pt] (Ci1) -- (Ch1);
+  \node[text=ladcgreen,font=\scriptsize\bfseries,above=1.5mm] at ($(Ci1)!.5!(Ch1)$) {0.30 $\to$ 0.25};
+  \foreach \n in {A,B,C}{\foreach \i in {1,2,3}{\node[neuron] at (\n i\i) {};}\node[neuron] at (\n o) {};}
+  \foreach \h in {1,2,3}{\node[neuron] at (Ah\h) {}; \node[neuron] at (Ch\h) {};}
+  \foreach \h in {1,2}{\node[neuron] at (Bh\h) {};}
+  % captions
+  \foreach \ox/\head/\body in {0.6/Prune connections/Remove selected weights.,
+                               5.6/Change the architecture/Use a narrower hidden layer.,
+                               10.6/Quantize parameters/Round weights to a fixed grid.}{
+    \node[anchor=north west,text=ladcnavy,font=\small\bfseries,inner sep=0] at (\ox-0.3,-1.05) {\head};
+    \node[anchor=north west,font=\small,inner sep=0,text width=4.2cm] at (\ox-0.3,-1.65) {\body};}
+\end{tikzpicture}
+
+\vskip7mm
+{\footnotesize\textcolor{ladcblue}{This study keeps the trained architecture and selects a fixed-point format for each layer.}\par}\vskip2.5mm
+{\footnotesize\nv{Research objective:} synthesize layer-specific fixed-point formats while formally checking whether the generated C implementation preserves the required classification property.\par}
+\note{01:20--01:50 \dt 30 s\par
+Pruning removes selected connections. A narrower architecture changes how many neurons the network computes. Post-training quantization preserves the trained architecture and changes how weights and activations are represented. Our objective is to synthesize layer-specific fixed-point formats while formally checking whether the generated C implementation preserves the required classification property. In the illustration, the highlighted weight is 0.30 in the trained model and 0.25 on the illustrated grid.\par
+The grid determines both which values can be represented and what happens when a value falls between them.}
+\end{frame}
+
+% ================================================================== 5
+\meta{THEORETICAL BACKGROUND}{Illustrative fixed-point grid\dt LADC \S2, \S4}
+\begin{frame}{Fixed-Point Quantization}
+\vskip3mm
+{\footnotesize\hl{Illustrative signed format}\quad\textcolor{ladcblue}{1 sign bit \ + \ 1 integer bit \ + \ 2 fractional bits}\par}
+\vskip3mm
+\begin{tikzpicture}[x=3.6cm,y=1cm]
+  \draw[ladcnavy,line width=.8pt] (-2.08,0) -- (1.83,0);
+  \foreach \k in {-8,...,7}{\draw[ladcnavy,line width=.7pt] (\k/4,-.13) -- (\k/4,.13);}
+  \foreach \v/\t in {-2/$-2$,-1/$-1$,0/$0$,1/$1$,1.75/$1.75$}{\node[below=2mm,font=\scriptsize] at (\v,0) {\t};}
+  \node[below=2mm,font=\scriptsize,text=ladcgreen] at (0.25,0) {$0.25$};
+  \node[text=ladcgreen,font=\small\bfseries] (lab) at (0.30,1.05) {0.30};
+  \draw[garr,line width=1pt] (lab.south) -- (0.25,0.18);
+\end{tikzpicture}
+\vskip5mm
+\begin{columns}[T]
+\column{.45\textwidth}
+  \nv{Midpoint rule}\\[1mm] $\pm0.125$ rounds to $\pm0.25$ (half away from zero).
+\column{.45\textwidth}
+  \nv{Saturation}\\[1mm] $2.40$ clamps to $1.75$.
+\end{columns}
+\vskip6mm
+{\small\textcolor{ladcblue}{Resolution 0.25\qquad\textperiodcentered\qquad Representable range $[-2,\,1.75]$}\par}
+\note{01:50--02:40 \dt 50 s\par
+Read the number line from left to right. Here one bit is for the sign, one is an integer bit, and two are fractional bits. Each neighboring pair is a quarter apart. The sixteen integer codes run from minus eight to seven. Divide them by four to get the displayed values. Point to 0.30: its nearest grid point is 0.25. At the exact midpoint, 0.125 goes to 0.25, and minus 0.125 goes to minus 0.25. Once we reach the edge of the grid, further increases saturate at 1.75.\par
+Each layer may use a different scale. The generated C defines how products from two scales contribute to the next activation.}
+\end{frame}
+
+% ================================================================== 6
+\meta{THEORETICAL BACKGROUND}{Generated C arithmetic\dt LADC Eq.\ 5}
+\begin{frame}{Fixed-Point Layer Arithmetic in C}
+\vskip4mm
+{\large $\zeta\Lsup{l}=\langle I\Lsup{l},F\Lsup{l}\rangle\qquad Q\Lsup{l}=1+I\Lsup{l}+F\Lsup{l}\qquad S\Lsup{l}=2^{F\Lsup{l}}$\par}\vskip4mm
+{\small A stored integer $n$ represents $n/S\Lsup{l}$. The sign bit is counted separately.\par}
+\vskip8mm
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \foreach \i/\h/\b in {0/Accumulate/{Wide integer\\products},1/Rescale/{Divide by $S\Lsup{l-1}$\\with RHAZ},
+                        2/Add bias/{Bias at the\\current scale},3/Clamp/{Signed range\\of $Q\Lsup{l}$},4/Activate/{ReLU in\\hidden layers}}{
+    \node[anchor=west,text=ladcblue,font=\footnotesize\bfseries,inner sep=0] (h\i) at (\i*3,0) {\h};
+    \node[anchor=north west,font=\footnotesize,align=left,inner sep=0] at (\i*3,-0.45) {\b};}
+  \foreach \i/\j in {0/1,1/2,2/3,3/4}{\draw[arr] ([xshift=2mm]h\i.east) -- ([xshift=-2mm]\j*3,0);}
+\end{tikzpicture}
+\vskip11mm
+{\small\textcolor{ladcblue}{RHAZ rounds halfway cases away from zero. The output layer retains signed logits.}\par}
+\note{02:40--03:35 \dt 55 s\par
+For layer l, I excludes the sign bit. F selects the scale: the stored integer n represents n divided by two to the F. A weight uses the current layer's scale, while an incoming activation uses the previous scale. Their product contains both factors. The C kernel accumulates the integer products in a widened accumulator. It then divides by the incoming scale and rounds half away from zero. Now the sum and quantized bias share a scale, so the kernel can add the bias, clamp to the signed width and apply ReLU in a hidden layer. The output comparison uses logits.\par
+Changing the order can change a result. Let us isolate just one effect, rounding two weights, and see what happens to a decision.}
+\end{frame}
+
+% ================================================================== 7
+\meta{THEORETICAL BACKGROUND}{Illustrative linear classifier\dt revision kit decision-boundary example}
+\begin{frame}{Quantization and Decision Boundaries}
+\vskip3mm
+\begin{columns}[T]
+\column{.5\textwidth}
+  {\footnotesize\hl{Illustrative score at $x=(1,\,1.4)$}}\\[5mm]
+  {\small Original weights\\ $0.30\times1-0.20\times1.4=\mathbf{+0.02}$}\\[5mm]
+  {\small Rounded weights\\ $0.25\times1-0.25\times1.4=\mathbf{-0.10}$}\\[8mm]
+  {\small\textcolor{ladcblue}{Class A requires a positive score.}}
+\column{.46\textwidth}
+\begin{tikzpicture}[x=3.1cm,y=2.05cm]
+  \fill[ladcambertint] (0,0) -- (1.4,2.1) -- (1.4,1.4) -- cycle;
+  \draw[-{Stealth[length=1.6mm]},ladcgrey,line width=.5pt] (0,0) -- (1.5,0) node[right,font=\scriptsize] {$x_1$};
+  \draw[-{Stealth[length=1.6mm]},ladcgrey,line width=.5pt] (0,0) -- (0,2.2) node[above,font=\scriptsize] {$x_2$};
+  \draw[ladcnavy,line width=1pt] (0,0) -- (1.4,2.1) node[right,font=\scriptsize,align=left,text=ladcnavy] {Original\\$x_2=1.5x_1$};
+  \draw[ladcamber,line width=1pt,dashed] (0,0) -- (1.4,1.4) node[right,font=\scriptsize,align=left,text=ladcamber] {Rounded\\$x_2=x_1$};
+  \fill[ladctext] (1,1.4) circle (.7mm);
+  \node[left=1mm,font=\scriptsize,fill=white,inner sep=1pt] at (1,1.4) {$x=(1.00,\,1.40)$};
+\end{tikzpicture}
+\end{columns}
+\vskip4mm
+{\small\textcolor{ladcblue}{Only weights are rounded. The shaded wedge marks disagreement for real-valued inputs.}\par}
+\note{03:35--04:25 \dt 50 s\par
+Use a classifier with zero bias that chooses A when its score is positive. The two lines show where the score is exactly zero, before and after rounding the weights. Put a finger on the point one, one point four. With the original weights the score is 0.30 minus 0.28, just above zero. Round the weights to quarter steps and it becomes 0.25 minus 0.35, below zero. We deliberately keep the features real here so the comparison isolates weight rounding.\par
+The shaded wedge shows the points whose decision changes. For a particular digit, we want to know whether its own neighborhood stays on the correct side.}
+\end{frame}
+
+% ================================================================== 8
+\meta{THEORETICAL BACKGROUND}{MNIST \copyright\ Y. LeCun \& C. Cortes\dt inverted grayscale\dt CC BY-SA 3.0\dt LADC \S2, \S5.1}
+\begin{frame}{Local Robustness Property}
+\vskip1mm
+\begin{columns}[T]
+\column{.36\textwidth}\centering
+  \vskip6mm\includegraphics[height=33mm]{figures/mnist_test3.png}\\[2mm]
+  {\scriptsize\gy{Test image 3\dt $28\times28$ pixels}}
+\column{.58\textwidth}
+  {\footnotesize\hl{Start with a reference input $x_0$}}\\[2mm]
+  {\small Allow each input feature to vary by at most $\varepsilon$, within its valid range $D=\prod_{k=1}^{n}[\ell_k,u_k]$:}\\[2.5mm]
+  {\small $\Beps=\bigl\{\,x\in D:\ \lVert x-x_0\rVert_\infty\le\varepsilon\,\bigr\}$}\\[1.5mm]
+  {\small $\phantom{\Beps}=\prod_{k=1}^{n}\bigl[\max(\ell_k,\,x_{0,k}-\varepsilon),\ \min(u_k,\,x_{0,k}+\varepsilon)\bigr]$}\\[1.5mm]
+  {\scriptsize\gy{MNIST example: $n=784$, $D=[0,255]^{784}$, $\varepsilon$ in raw pixel units.}}\\[4mm]
+  {\footnotesize\hl{Require strict class dominance}}\\[2mm]
+  {\small For every $x$ in $\Beps$ and every rival $j\neq t$, require\\[1mm]
+   $\Nhat(q(x))_t>\Nhat(q(x))_j$.}
+\end{columns}
+\vskip3mm
+{\small\textcolor{ladcblue}{The input encoder $q$ connects this real-valued question to the integer implementation.}\par}
+\note{04:25--05:15 \dt 50 s\par
+Return to the zero. Allow each input feature to vary independently within a small interval around its original value, clipping to its valid range. Together these intervals make a box: B epsilon of x zero is the set of inputs in the valid domain D within infinity-norm distance epsilon of x zero, which is the product of one clipped interval per feature. The definition is generic: it applies equally to the tabular Iris and Seeds features. For this digit, n is 784 and each pixel ranges from 0 to 255; a radius of a quarter is in raw pixel units, a real-valued neighborhood before input encoding. Getting this image right is correctness at one point. The fraction of test images classified correctly measures accuracy. Local robustness asks a different question: at every point in this region, does the target logit strictly exceed every competing logit?\par
+Testing can reveal a violating image. Establishing the universal property also requires a precise account of the program that computes the logits.}
+\end{frame}
+
+% ================================================================== 9
+\meta{THEORETICAL BACKGROUND}{Cordeiro et al., ESOP 2025 [6]\dt doi.org/10.1007/978-3-031-91118-7\_9}
+\begin{frame}{Implementation-Level Verification}
+\vskip4mm
+\begin{tikzpicture}[node distance=9mm]
+  \node[card,minimum width=37mm,minimum height=10mm] (a) {Floating-point model};
+  \node[card,minimum width=37mm,minimum height=10mm,right=of a] (b) {Encode and quantize};
+  \node[gcard,minimum width=37mm,minimum height=10mm,right=of b] (c) {Fixed-point C};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c);
+\end{tikzpicture}
+\vskip6mm
+{\footnotesize\hl{An output-rival harness, in C-like pseudocode}\par}\vskip2mm
+\begin{tikzpicture}
+  \node[fill=ladcrow,text width=137mm,inner sep=4mm,align=left,font=\ttfamily\small] {%
+assume(in\_box(a, A));\\ y = output\_layer\_C(a);\\ assert(y[target] > y[rival]);};
+\end{tikzpicture}
+\vskip4mm
+{\small\textcolor{ladcblue}{The assumption chooses the domain. The generated integer operations determine the result.}\par}
+\note{05:15--06:00 \dt 45 s\par
+Cordeiro and colleagues describe neural-network verification as a programming-language challenge. Here, the source model, encoder and C kernel assign precise meanings to the computations we want to verify. The source analysis establishes eligibility. The C harness checks an obligation about the deployed arithmetic. In the output example, choose an arbitrary integer vector in the assumed box, run the output layer and assert that the target logit exceeds one rival. Repeat the check for the remaining rivals.\par
+The assumption identifies the domain of the claim. Bounded model checking asks whether an execution in that domain can violate the assertion.}
+\end{frame}
+
+% ================================================================== 10
+\meta{THEORETICAL BACKGROUND}{Bounded C verification\dt LADC \S4, \S5.1}
+\begin{frame}{SMT-Based Bounded Model Checking}
+\vskip6mm
+{\Large\nv{Search the modeled C executions for}\ \ $A\wedge C_k\wedge\neg G$\par}\vskip2mm
+{\scriptsize\gy{$A$: input assumptions\dt $C_k$: bounded C execution constraints\dt $G$: verification property}\par}
+\vskip5mm
+{\small\renewcommand{\arraystretch}{2.1}
+\begin{tabular}{@{}L{32mm}l@{}}
+\hl{UNSAT} & The obligation holds under the modeled bounds and unwinding.\\
+\hl{SAT} & Inspect the witness. A hidden-box value may be unreachable.\\
+\hl{Timeout / unknown} & The solver has not resolved the obligation within its resources.
+\end{tabular}}
+\vskip4mm
+{\small\textcolor{ladcblue}{A wide layer puts more operations and assertions into one bit-vector formula.}\par}
+\note{06:00--06:40 \dt 40 s\par
+The query conjoins three parts: A, the input assumptions; C k, the constraints of the C execution unwound up to bound k; and the negated property G. The solver searches for an execution satisfying the assumption and violating the guarantee. An unsatisfiable formula establishes the obligation under the modeled bounds and unwinding. A satisfying assignment gives a witness to that obligation. A vector in a hidden box can still be unreachable from the original input. Timeout, a memory limit or an unknown result leaves the check inconclusive.\par
+This distinction matters when comparing methods. A counterexample to equivalence between two models answers a different question from a violation in a fixed-point C program.}
+\end{frame}
+
+% ================================================================== 11
+\meta{RELATED WORK}{LADC \S3, Table 1 and \S5.2, Table 3\dt Song et al.\ [24]\dt Matos Jr.\ et al.\ [19]\dt Zhang et al.\ [27]}
+\begin{frame}{Related Work}
+\vskip6mm
+{\small\renewcommand{\arraystretch}{2.4}
+\begin{tabular}{@{}L{30mm}L{110mm}@{}}
+\nv{QNNVerifier [24]} & Checks safety properties of an existing fixed-point program with ESBMC.\\
+\nv{CEG4N [19]} & Refines bit widths using counterexamples to top-1 equivalence between models.\\
+\nv{Quadapter [27]} & Selects layer formats using backward preimages and checks model-level containment.\\
+\nv{PreQ-BMC} & Integrates preimage-guided synthesis with bit-precise, block-wise checks of generated fixed-point C and strict output margins.
+\end{tabular}}
+\note{06:40--07:30 \dt 50 s\par
+QNNVerifier starts with a quantized implementation and uses ESBMC to check program properties with finite-word-length arithmetic. CEG4N searches for bit widths through counterexample-guided refinement. In the corresponding cases in the paper, its objective is top-1 equivalence between the original and quantized models. Quadapter guides layer-format selection using backward preimages and checks containment at the model level.\par
+PreQ-BMC builds on that synthesis structure. For each candidate it generates integer C, checks hidden-layer contracts in blocks and checks strict output margins on the encoded domain. The next slide shows how the synthesis and verification steps fit together.}
+\end{frame}
+
+% ================================================================== 12
+\meta{PROPOSED METHODOLOGY}{Singh et al.\ [23]\dt Zhang et al., Quadapter [27]\dt Gadelha et al., ESBMC [8]\dt LADC Fig.\ 1}
+\begin{frame}{PreQ-BMC: Methodology Overview}
+\vskip1mm
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={minimum width=42mm,minimum height=12mm,font=\footnotesize\bfseries}]
+  \node[card,box] (dp)  at (2.1,0)  {DeepPoly\\ Source eligibility\\ Forward reachable bounds};
+  \node[card,box] (mip) at (7.4,0)  {MILP / CBC\\ Backward preimages:\\ admissible regions};
+  \node[card,box,font=\small\bfseries] (sel) at (12.7,0) {Select a candidate\\ One format per layer};
+  \node[gcard,box,font=\small\bfseries] (py)  at (2.1,-2.3) {Python composition\\ Pass checked bounds};
+  \node[gcard,box,font=\small\bfseries] (bmc) at (7.4,-2.3) {ESBMC + bit-vector SMT\\ Check hidden blocks};
+  \node[gcard,box,font=\small\bfseries] (gen) at (12.7,-2.3) {Generate integer C\\ Kernel and harnesses};
+  \node[anchor=south west,inner sep=0,font=\scriptsize\bfseries,text=ladcamber] at ([yshift=1.5mm]dp.north west) {Not established $\to$ Not\_Eligible};
+  \node[anchor=south east,inner sep=0,font=\scriptsize\bfseries,text=ladcamber] at ([yshift=1.5mm]sel.north east) {Search exhausted $\to$ Inconclusive};
+  \draw[arr] (dp) -- (mip);  \draw[arr] (mip) -- (sel);
+  \draw[arr] ([xshift=6mm]sel.south) -- ([xshift=6mm]gen.north);
+  \draw[arr] (gen) -- (bmc); \draw[arr] (bmc) -- (py);
+  \draw[arr,draw=ladcblue,line width=.6pt] ([xshift=-6mm]bmc.north) |- (11.2,-1.15) -- (11.2,0 |- sel.south);
+  \node[font=\scriptsize,text=ladcblue,anchor=south] at (9.4,-1.15) {Unverified: try next};
+\end{tikzpicture}
+\vskip5mm
+{\normalsize\nv{After hidden contracts compose, ESBMC checks strict output margins.}\par}\vskip2.5mm
+{\small\nv{Proposed approach:} preimage-guided synthesis + bit-precise C contracts + contract composition + block-wise verification.\par}
+\note{07:30--08:35 \dt 65 s\par
+The method starts with an eligibility check. DeepPoly analyses the floating-point source; if it cannot establish the source robustness property, the case is Not\_Eligible and stops. DeepPoly also supplies forward reachable bounds. CBC then solves MILP problems backwards from the output and returns admissible regions, the preimages. A candidate format is selected, the backend generates integer C and harnesses, and ESBMC checks the hidden blocks under bit-vector semantics. A failed check returns to the search; exhausting it is Inconclusive. On success, Python passes the checked bounds on, and ESBMC finally checks the output margins. Our contribution is this integration of preimage-guided synthesis, bit-precise C contracts, contract composition and block-wise checking.\par
+The next slide shows how the preimages become integer targets.}
+\end{frame}
+
+% ================================================================== 13
+\meta{PROPOSED METHODOLOGY}{Zhang et al., Quadapter, FM 2024 [27]\dt LADC \S4.2--4.3, Eqs.\ 9--11, Alg.\ 1}
+\begin{frame}{Preimage-Guided Quantization}
+\vskip-1mm
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % layer coordinates
+  \foreach \i/\y in {1/0.36,2/0,3/-0.36}{\coordinate (a\i) at (0.9,\y); \coordinate (d\i) at (12.4,\y);}
+  \foreach \i/\y in {1/0.54,2/0.18,3/-0.18,4/-0.54}{\coordinate (b\i) at (4.6,\y); \coordinate (c\i) at (8.5,\y);}
+  % region boxes (drawn first)
+  \draw[ladcblue,dashed,line width=.9pt,fill=ladccard,rounded corners=3pt] (4.25,-0.82) rectangle (4.95,0.82);
+  \draw[ladcgreen,line width=.9pt,fill=ladcgreentint,rounded corners=3pt] (12.05,-0.64) rectangle (12.75,0.64);
+  % edges
+  \foreach \i in {1,2,3}{\foreach \j in {1,2,3,4}{\draw[edge] (a\i) -- (b\j);}}
+  \foreach \i in {1,2,3,4}{\foreach \j in {1,2,3,4}{\draw[edge] (b\i) -- (c\j);}}
+  \foreach \i in {1,2,3,4}{\foreach \j in {1,2,3}{\draw[edge] (c\i) -- (d\j);}}
+  \foreach \i in {1,2,3}{\node[neuron] at (a\i) {}; \node[neuron] at (d\i) {};}
+  \foreach \i in {1,2,3,4}{\node[neuron] at (b\i) {}; \node[neuron] at (c\i) {};}
+  % labels
+  \node[font=\small\bfseries,text=ladcblue] at (4.6,1.08) {Admissible region $P\Lsup{l}$};
+  \node[font=\small\bfseries,text=ladcgreen] at (12.4,1.08) {Safe output region $O$};
+  \node[font=\scriptsize,text=ladcgrey] at (0.9,-0.95) {Input};
+  \node[font=\scriptsize,text=ladcgrey] at (4.6,-1.05) {Layer $l$};
+  \draw[ladcgrey,line width=.5pt] (5.15,-0.9) -- (5.15,-1.0) -- (12.75,-1.0) -- (12.75,-0.9);
+  \node[font=\scriptsize,text=ladcgrey,anchor=north] at (8.95,-1.02) {$f^{[l+1:L]}$: layers $l+1$ to $L$};
+  % backward / forward
+  \draw[arr,draw=ladcblue] (13.6,-1.45) -- (0.1,-1.45);
+  \node[font=\small\bfseries,text=ladcblue,anchor=north] at (6.85,-1.5) {Backward preimage computation (MILP)};
+  \node[font=\scriptsize,anchor=north] at (6.85,-1.86) {Inherited from Quadapter [27]: backward analysis derives admissible intermediate regions.};
+  \draw[garr] (0.1,-2.3) -- (13.6,-2.3);
+  \node[font=\small\bfseries,text=ladcgreen,anchor=north] at (6.85,-2.35) {Forward quantization and C verification};
+  \node[font=\scriptsize,anchor=north] at (6.85,-2.71) {Forward synthesis selects candidate formats; PreQ-BMC adds verification of the generated fixed-point C.};
+  \node[anchor=west,font=\normalsize] at (0.5,-3.35) {$P\Lsup{l}\subseteq\bigl(f^{[l+1:L]}\bigr)^{-1}(O)$};
+  \node[anchor=west,font=\normalsize] at (6.0,-3.35) {$\hat T\Lsup{l}=\bigl[\lfloor S p^-\rfloor+\delta\Lsup{l},\ \lceil S p^+\rceil-\delta\Lsup{l}\bigr]$\ \ {\footnotesize(Eq.\ 11, integer units)}};
+\end{tikzpicture}
+\vskip.5mm
+{\footnotesize\am{Error budget $\delta\Lsup{l}$:} guides candidate-format selection; it does not establish robustness by itself.\par}\vskip1mm
+{\scriptsize $p^\pm$ real, $S=2^{F\Lsup{l}}$, $\delta\Lsup{l}$ integer; outward rounding does not by itself imply containment in $P\Lsup{l}$.\par}
+\note{08:35--09:40 \dt 65 s\par
+This structure comes from Quadapter. Starting from the safe output region O, where the target logit beats every rival, the MILP analysis works backwards and derives an admissible region P of l: everything in it is mapped by the remaining layers into O.\par
+The forward pass selects a format per layer. To connect the preimage with an integer contract, PreQ-BMC derives an implementation-error budget delta from weight quantization, rescaling and inherited error, and deflates the preimage to the target T of Eq.\ 11. The units matter: the preimage bounds p minus and p plus are real, so they are first scaled by S, two to the F, and rounded outwards to integers; only then is the integer budget delta added or subtracted. If T is empty, the format is rejected. The budget guides the choice of format; it does not establish robustness by itself. Outward rounding makes the integer box slightly larger than the scaled preimage, so membership in it does not by itself imply real-valued containment in P of l. The resulting integer contract is generated as C and verified by ESBMC. The full derivation is in the backup.\par
+The next slide shows how one verified layer hands its guarantee to the next.}
+\end{frame}
+
+% ================================================================== 14
+\meta{PROPOSED METHODOLOGY}{LADC Eqs.\ 6--8, \S4.2\dt illustrative integer intervals}
+\begin{frame}{Layer-Wise Verification and Contract Composition}
+\vskip-.5mm
+\begin{tikzpicture}[x=1cm,y=1cm,top/.style={minimum width=33mm,minimum height=11mm,font=\scriptsize\bfseries}]
+  \node[card,top] (n1) at (1.65,0)  {Layer input assumption\\[1mm] {\normalfont\small$\Ain{l}$}};
+  \node[wcard,top] (n2) at (5.45,0) {Fixed-point C layer\\[1mm] {\normalfont\small computes $\hat z\Lsup{l}$ (Eq.\ 5)}};
+  \node[gcard,top] (n3) at (9.25,0) {Verified post-activation guarantee\\[.5mm] {\normalfont\small$\relu(\Gpre{l}\cap E\Lsup{l})$}};
+  \node[card,top] (n4) at (13.05,0) {Next-layer assumption\\[1mm] {\normalfont\small$\Ain{l+1}$}};
+  \draw[arr] (n1) -- (n2); \draw[arr] (n2) -- (n3); \draw[arr] (n3) -- (n4);
+  \draw[ladcgreen,line width=.8pt] (0,-0.72) -- (0,-0.8) -- (10.9,-0.8) -- (10.9,-0.72);
+  \draw[ladcblue,line width=.8pt] (11.4,-0.72) -- (11.4,-0.8) -- (14.7,-0.8) -- (14.7,-0.72);
+  \node[font=\scriptsize\bfseries,text=ladcgreen] at (5.45,-1.08) {ESBMC checks the generated C obligation, one query per neuron block};
+  \node[font=\scriptsize\bfseries,text=ladcblue] at (13.05,-1.08) {Python links contracts};
+  % equations
+  \draw[ladcline,line width=.7pt] (0,-1.38) rectangle (7.1,-2.55);
+  \node[anchor=north west,font=\scriptsize\bfseries,text=ladcgrey] at (0.05,-1.4) {Layer obligation (Eq.\ 7)};
+  \node at (3.55,-2.15) {$\forall\,\hat a\Lsup{l-1}\in\Ain{l}:\ \hat z\Lsup{l}\in\Gpre{l}$};
+  \draw[ladcline,line width=.7pt] (7.6,-1.38) rectangle (14.7,-2.55);
+  \node[anchor=north west,font=\scriptsize\bfseries,text=ladcgrey] at (7.65,-1.4) {Ordinary composition (Eq.\ 8), $\Gact{l}=\rho\Lsup{l}(\Gpre{l})$};
+  \node at (11.15,-2.15) {$\Gact{l}\subseteq\Ain{l+1}$};
+  % tightened composition
+  \node[anchor=north west,font=\footnotesize\bfseries,text=ladcnavy,inner sep=0] at (0,-2.8) {Tightened composition (evaluated runs)};
+  \node[anchor=north west,inner sep=0] at (0,-3.22) {$\Ain{l+1}=\relu\bigl(\Gpre{l}\cap E\Lsup{l}\bigr)$};
+  \node[anchor=north west,text width=72mm,font=\scriptsize,inner sep=0,align=left] at (0,-3.85)
+    {\gr{ESBMC (pre-activation):} checks $\hat z\Lsup{l}\in\Gpre{l}$ and $\hat z\Lsup{l}\in E\Lsup{l}$ in the C harness.\\[1mm]
+     \hl{Python (activation bounds):} applies ReLU, propagates the box and composes contracts.};
+  % interval chart: value v -> x = 9.3 + 0.48 (v+3)
+  \node[anchor=east,font=\scriptsize,text=ladcgrey] at (14.7,-2.82) {One hidden neuron\dt illustrative integers};
+  \foreach \lab/\lo/\hi/\y/\c in {{$\Gpre{l}$}/-3/8/-3.3/ladcnavy,{$E\Lsup{l}$}/-1/5/-3.85/ladcnavy,{$\Ain{l+1}$}/0/5/-4.45/ladcgreen}{
+    \node[anchor=east,font=\scriptsize,text=\c] at (8.9,\y) {\lab};
+    \draw[\c,line width=1.6pt] ({9.3+0.48*(\lo+3)},\y) -- ({9.3+0.48*(\hi+3)},\y);
+    \foreach \v in {\lo,\hi}{\draw[\c,line width=.7pt] ({9.3+0.48*(\v+3)},\y-0.1) -- ({9.3+0.48*(\v+3)},\y+0.1);
+      \node[font=\scriptsize,anchor=north] at ({9.3+0.48*(\v+3)},\y-0.08) {$\pgfmathprintnumber{\v}$};}}
+\end{tikzpicture}
+\note{09:40--10:45 \dt 65 s\par
+Each hidden layer is a contract. Under the input assumption A in of l, the generated C layer must keep every clamped pre-activation inside G pre: that is Eq.\ 7, checked by ESBMC on the C code, one query per neuron block. In ordinary composition, Eq.\ 8, the post-activation guarantee ReLU of G pre must fit inside the next assumption.\par
+Our evaluated runs use verified bound tightening. The same harness also checks a reachable enclosure E. Python defines the propagated guarantee as ReLU of the intersection, here zero to five, and uses exactly that as the next assumption; the wider ReLU of G pre is not claimed to fit inside it. This composition is Python code linking ESBMC-verified checks.\par
+Each layer obligation can be split into neuron blocks.}
+\end{frame}
+
+% ================================================================== 15
+\meta{PROPOSED METHODOLOGY}{Illustrative partition of a ten-neuron layer\dt LADC Eq.\ 13}
+\begin{frame}{Block-Wise Verification of Hidden Layers}
+\vskip3mm
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[font=\scriptsize\bfseries,text=ladcblue,anchor=west] at (0,0) {Block size};
+  \node[font=\scriptsize\bfseries,text=ladcblue] at (6.65,0) {Hidden output neurons};
+  \node[font=\scriptsize\bfseries,text=ladcblue] at (14.1,0) {Queries};
+  \foreach \b/\q/\y in {5/2/-0.85,2/5/-1.95,1/10/-3.05}{
+    \node[wcard,minimum width=17mm,minimum height=7.5mm,font=\small\bfseries] at (0.85,\y) {$\beta=\b$};
+    \node[wcard,minimum width=12mm,minimum height=7.5mm,font=\small\bfseries] at (14.1,\y) {\q};
+    \foreach \n in {1,...,10}{
+      \pgfmathtruncatemacro{\blk}{mod(floor((\n-1)/\b),2)}
+      \ifnum\blk=0 \node[card,minimum size=7mm,font=\scriptsize] at ({2.6+(\n-1)*0.905},\y) {\n};
+      \else \node[gcard,minimum size=7mm,font=\scriptsize] at ({2.6+(\n-1)*0.905},\y) {\n};\fi}}
+\end{tikzpicture}
+\vskip9mm
+{\small Every block uses the same input box and layer format. All block guarantees must hold.\par}
+\note{10:45--11:40 \dt 55 s\par
+Take one row at a time. With five neurons per block, two queries cover the ten neurons. With two per block we issue five queries. At one per block there are ten. Every group uses the full same input box and the same selected layer format, and together the groups cover each output once. Conjoining their conclusions gives the original layer obligation. We have changed how much verification work goes into a single call. All ten neurons are still computed in the deployed network.\par
+Each block contributes a conjunction of hidden-neuron guarantees. At the output layer, the property compares two logits evaluated on the same activation vector.}
+\end{frame}
+
+% ================================================================== 16
+\meta{PROPOSED METHODOLOGY}{Hidden endpoints, cuts and output margins\dt LADC \S4, Eqs.\ 13--15, 17}
+\begin{frame}{Hidden-Layer and Output Verification Obligations}
+\vskip4mm
+\begin{columns}[T]
+\column{.47\textwidth}
+  {\footnotesize\hl{Hidden neuron}}\\[3mm]
+  {\large\nv{Select extremal inputs by weight sign.}}\\[3mm]
+  {\footnotesize $m=\sum_k\min(w_kL_k,\,w_kU_k)$\\[.8mm] $M=\sum_k\max(w_kL_k,\,w_kU_k)$}\\[3mm]
+  {\small The C harness checks deterministic endpoints. Monotonicity extends the result across the box.}
+\column{.47\textwidth}
+  {\footnotesize\hl{Output rival}}\\[3mm]
+  {\large\nv{Choose one symbolic activation vector.}}\\[3mm]
+  {\footnotesize $\forall\,a\in\Ain{L}:\ y_t(a)>y_j(a)$}\\[3mm]
+  {\small For each $j\neq t$, ESBMC checks that the same vector $a$ gives $y_t(a)>y_j(a)$, assuming only validated cuts.}
+\end{columns}
+\vskip7mm
+{\footnotesize\textcolor{ladcblue}{\textbf{Relational cuts:} each cut (Eq.\ 14) is first proved by a separate prefix harness over the encoded inputs (Eq.\ 15), then used as an assumption.}\par}\vskip2.5mm
+{\footnotesize\textcolor{ladcblue}{Trusted components include the C generator, wide-integer safety check, Python chaining and solver.}\par}
+\note{11:40--12:45 \dt 65 s\par
+For each hidden neuron, the sign of each weight determines the affine extrema over the input box: take the low end of an input where the weight is positive and the high end where it is negative for the minimum, and the opposite for the maximum. Rounding by a positive scale, adding bias and clamping are monotone. ESBMC checks the generated C endpoint assertions. This mathematical argument extends them across the box. Python applies ReLU and passes the checked intersection at the correct scale to the next harness. At the output, ESBMC checks strict dominance against each rival using the same symbolic activation vector, subject to relational cuts that a separate prefix harness has already proved over the encoded inputs. The argument trusts harness generation and agreement with the backend, representability of \_\_int128 intermediates, Python composition, and the solver's implementation of the modeled C semantics.\par
+The next slide writes these obligations down formally.}
+\end{frame}
+
+% ================================================================== 17 (new) formal obligations
+\meta{PROPOSED METHODOLOGY}{LADC \S2, \S4\dt Eqs.\ 4, 7, 13, 17\dt Algorithm 1}
+\begin{frame}{Formal Verification Obligations}
+\vskip-1mm
+\begin{tikzpicture}[x=1mm,y=1mm,
+    hdr/.style={anchor=north west,inner sep=0,font=\scriptsize\bfseries},
+    body/.style={anchor=north west,inner sep=0,font=\scriptsize,align=left}]
+  % ---- property
+  \draw[ladcnavy,line width=.6pt,fill=ladccard] (0,0) rectangle (148,-11);
+  \node[hdr,text=ladcnavy] at (2.5,-1.8) {Robustness property verified (encoded domain)};
+  \node[anchor=west,inner sep=0] at (2.5,-7.4)
+    {$\varphi_{\mathrm{rob}}\ \equiv\ \forall\,\hat a\in\Ain{1},\ \forall\,j\neq t:\ \ \Nhat(\hat a)_t>\Nhat(\hat a)_j$};
+  \node[anchor=east,inner sep=0,font=\scriptsize,align=right,text=ladcgrey] at (145.5,-5.5)
+    {Real-input goal additionally needs\\ $q(\Beps)\subseteq\Ain{1}$ (slide 24)};
+  % ---- hidden layer box (ESBMC, deterministic)
+  \draw[ladcgreen,line width=.6pt,fill=ladcgreentint] (0,-14) rectangle (62,-47);
+  \node[hdr,text=ladcgreen] at (2.5,-16) {Hidden layer $l$, each block $B_r$ \textnormal{\textperiodcentered\ ESBMC}};
+  \node[body] at (2.5,-20.5) {For each neuron $i\in B_r$, with $[L,U]=\Ain{l}$:\\[.8mm]
+    $m_i=\sum_k\min(\hat W_{ik}L_k,\,\hat W_{ik}U_k)$\\[.6mm]
+    $M_i=\sum_k\max(\hat W_{ik}L_k,\,\hat W_{ik}U_k)$\\[.8mm]
+    \texttt{assert} $[\,g_i(m_i),\,g_i(M_i)\,]\subseteq G_{\mathrm{pre},i}^{[l]}\cap E_i^{[l]}$\\[.8mm]
+    {\color{ladcgrey}$g_i(s)=\mathrm{sat}_{Q}\bigl(\mathrm{RHAZ}(s,S\Lsup{l-1})+\hat b_i\bigr)$, monotone}};
+  % ---- python composition box
+  \draw[ladcblue,line width=.6pt,fill=ladccard] (68,-21) rectangle (95,-40);
+  \node[hdr,text=ladcblue] at (70,-23) {Composition};
+  \node[body,text=ladcblue] at (70,-27) {Python};
+  \node[anchor=north,inner sep=0,font=\scriptsize] at (81.5,-31.5) {$\Ain{l+1}=$};
+  \node[anchor=north,inner sep=0,font=\scriptsize] at (81.5,-35.5) {$\relu(\Gpre{l}\cap E\Lsup{l})$};
+  % ---- output box (ESBMC, symbolic)
+  \draw[ladcgreen,line width=.6pt,fill=ladcgreentint] (101,-14) rectangle (148,-47);
+  \node[hdr,text=ladcgreen] at (103.5,-16) {Output, each rival $j\neq t$ \textnormal{\textperiodcentered\ ESBMC}};
+  \node[body] at (103.5,-20.5) {$\hat a$ := nondet() \ (one shared vector)\\[1.2mm]
+    \texttt{assume} $\hat a\in\Ain{L}\cap C_{\mathrm{cuts}}$\\[1.2mm]
+    \texttt{assert} $\hat y_t(\hat a)>\hat y_j(\hat a)$\\[2.5mm]
+    {\color{ladcgrey}Strict: a tie is a violation.}};
+  % ---- conclusions under each box
+  \node[anchor=north west,inner sep=0,font=\scriptsize\bfseries,text=ladcgreen,text width=59mm,align=left] at (2.5,-42.3)
+    {$\Rightarrow\ \forall\hat a\in\Ain{l}:\ \hat z_i\Lsup{l}(\hat a)\in G_{\mathrm{pre},i}^{[l]}\cap E_i^{[l]}$};
+  \node[anchor=north west,inner sep=0,font=\scriptsize\bfseries,text=ladcgreen] at (103.5,-42.3) {$\Rightarrow\ \Psi_j$ (Eq.\ 17)};
+  % ---- arrows
+  \draw[arr] (62,-30.5) -- (68,-30.5);
+  \draw[arr] (95,-30.5) -- (101,-30.5);
+  \draw[arr,draw=ladcblue,line width=.6pt] (81.5,-40) -- (81.5,-50.5) -- (31,-50.5) -- (31,-47.3);
+  \node[anchor=north,inner sep=1pt,font=\scriptsize,text=ladcblue] at (56,-50.8) {next layer: $l\leftarrow l+1$, until $l=L-1$};
+\end{tikzpicture}
+\vskip.3mm
+{\scriptsize\nv{Each assertion is one query $A\wedge C_k\wedge\neg G$. UNSAT for every block, layer and rival $\Rightarrow\varphi_{\mathrm{rob}}$ (induction over layers).}\par}\vskip.8mm
+{\fontsize{5.6}{6.8}\selectfont\gy{Premises: exact \_\_int128 arithmetic (no overflow), harness matches the generated C, cuts used only after validation, Python composition correct.}\par}
+\note{about 55 s (new slide; shorten slides 15--16 to keep 20:00)\par
+Let me state precisely what is proved. The property at the top is the encoded-domain robustness property: for every integer input in the first assumed box and every rival j, the target logit of the generated fixed-point network is strictly larger. Extending it to real inputs needs the encoder inclusion we will see at the end.\par
+For each hidden layer and each block, ESBMC checks a deterministic harness. For every neuron in the block, the sign of each weight selects the input endpoints that give the exact minimum m and maximum M of the integer MAC over the box. The harness applies the same rounding, bias and saturation, which together form a monotone function g, and asserts that both endpoints lie inside the target interval G pre intersected with the checked enclosure E. Because g is monotone, this holds for every input in the box. Python then builds the next assumption as ReLU of that intersection, and we repeat for the next layer.\par
+At the output, ESBMC uses one nondeterministic activation vector, assumes it lies in the final box and in any validated cuts, and asserts that the target logit strictly beats rival j. Each assertion is a bounded model checking query of the form A and C k and not G. If all of them are UNSAT, induction over the layers gives the robustness property, under the stated premises: no overflow in the 128-bit accumulator, harnesses matching the generated C, validated cuts only, and correct composition.\par
+Next, the experimental setup.}
+\end{frame}
+
+% ================================================================== 17
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC \S5.1, Table 2}
+\begin{frame}{Experimental Setup}
+\vskip2mm
+{\footnotesize\tabsetup
+\begin{tabular}{@{}L{40mm}L{25mm}L{50mm}R{20mm}@{}}
+\headrow\tH{Dense model} & \tH{Centers} & \tH{Radii per center} & \tH{Regions}\\
+Iris $10\times10$ & 10 & 0.01 & 10\\
+Seeds 15 & 1 & 0.001, 0.005, 0.01 & 3\\
+MNIST 10 & 1 & 0.25, 0.5, 1, 2, 4 & 5\\
+MNIST $10\times10$ & 1 & 0.25, 0.5, 1, 2, 4 & 5\\
+MNIST 25 & 3 & 0.25 & 3\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\scriptsize\textcolor{ladcblue}{16 model/sample centers\dt 26 regions\dt raw pixel units for MNIST\dt $\beta=2$\dt 300 s per query}\par}\vskip1.6mm
+{\scriptsize\textcolor{ladcblue}{Intel Core Ultra 7 155H\dt ESBMC 7.11.0\dt 20 GiB memory limit per query}\par}\vskip1.6mm
+{\scriptsize\textcolor{ladcblue}{Full loop unwinding with unwinding assertions.}\par}\vskip1.6mm
+{\scriptsize\nv{Bit-vector SMT backends: Z3 for MNIST and Bitwuzla for Iris and Seeds.}\par}\vskip1.6mm
+{\scriptsize This fixed benchmark suite does not estimate success on arbitrary networks or inputs.\par}
+\note{12:45--13:40 \dt 55 s\par
+The principal suite contains five dense ReLU networks. For Iris we varied the center. For Seeds we varied the radius around one center. For the two narrower MNIST models we varied the radius around one digit, and for MNIST 25 we used three centers at one radius. This gives 16 model/sample centers and 26 configured regions. The principal setting used two neurons per block and 300 seconds per query, on an Intel Core Ultra 7 155H with ESBMC 7.11.0, a 20 GiB memory limit per query and full loop unwinding with unwinding assertions. The saved ESBMC commands select Z3 for MNIST and Bitwuzla for Iris and Seeds, all in bit-vector mode.\par
+These are fixed benchmarks. Their count defines the denominator on the next slide.}
+\end{frame}
+
+% ================================================================== 18
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC Table 2, \S5.3\dt experimental results}
+\begin{frame}{Encoded-Domain Verification Results}
+\vskip8mm
+\begin{columns}[T]
+\column{.36\textwidth}
+  {\fontsize{30}{32}\selectfont\nv{26 / 26}}\\[8mm]
+  {\small Iris 10 of 10\\ Seeds 3 of 3\\ MNIST 13 of 13}
+\column{.58\textwidth}
+  {\large\nv{Verified C-level contracts and strict output margins over the 26 configured encoded input boxes.}}\\[6mm]
+  {\small For all $\hat a\in\Ain{1}$ and $j\neq t$,\\ $\Nhat(\hat a)_t>\Nhat(\hat a)_j$.}
+\end{columns}
+\vskip7mm
+{\scriptsize\gy{Raw run status: PARTIAL\_VERIFIED; the optional no-saturation check was skipped.}\par}\vskip1mm
+{\scriptsize\gy{The 1/10 result of the initial robustness evaluation comes from a separate, earlier experiment (backup).}\par}\vskip3mm
+{\footnotesize\textcolor{ladcblue}{Coverage of the original real-valued input regions by the deployed encoder was not independently established.}\par}
+\note{13:40--14:40 \dt 60 s\par
+The contract component verified on ten Iris, three Seeds and thirteen MNIST regions. For every integer input in each assumed box, the composed obligations establish a strict target win over every rival. The raw overall status for each run was PARTIAL\_VERIFIED. The separate no-saturation check was skipped. The encoded-domain property includes clamping, so it does not require proving that saturation never occurs. End-to-end verification mode was disabled. The result comes from local C obligations and their composition. Coverage of all original real inputs by the deployed encoder remains open. The one-of-ten deployed-transfer result comes from the initial robustness evaluation, an earlier experiment with a stricter criterion, and is not part of this denominator.\par
+For the MNIST 10 case, Table 4 lets us examine the cost of changing the hidden-layer block size.}
+\end{frame}
+
+% ================================================================== 19
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC Table 4\dt maximum hidden-query time and sampled process-tree RSS\dt one run per configuration}
+\begin{frame}{Impact of Block Size on Verification Cost}
+{\small\nv{MNIST 10\dt sample 3\dt raw $\varepsilon=0.25$}\par}
+\vskip2.5mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{28mm}R{8mm}R{19mm}R{19mm}R{16mm}R{19mm}R{15mm}@{}}
+\headrow\tH{Configuration} & \tH{$\beta$} & \tH{Pipeline (s)} & \tH{Max query (s)} & \tH{RSS (MiB)} & \tH{ESBMC calls} & \tH{Limit (s)}\\
+Baseline & \textbf{0} & 529.0 & 454.1 & 1089 & 13 & 1200\\
+Single block & 10 & 447.8 & 378.3 & 1091 & 13 & 900\\
+5-neuron blocks & 5 & 209.2 & 68.5 & 610 & 14 & 300\\
+2-neuron blocks & 2 & 117.4 & 8.9 & 332 & 17 & 300\\
+1-neuron blocks & \textbf{1} & 100.8 & 2.6 & 190 & 22 & 300\\\bottomrule
+\end{tabular}}
+\vskip3.5mm
+{\footnotesize\nv{$\beta=0$: no block decomposition of the hidden layer. $\beta=10$: one ten-neuron block.}\par}\vskip2mm
+{\scriptsize The baseline and single-block experiments were conducted separately, using different verification time limits.\par}
+\note{14:40--15:30 \dt 50 s\par
+All five rows use MNIST 10, sample three, raw radius one quarter. The first two rows are earlier baseline experiments, conducted separately with larger per-query limits: beta zero checks the whole hidden layer at once, and beta ten is one ten-neuron block. Their runtimes are not a controlled speedup. The bottom three rows, the block-size evaluation, share a 300-second limit, one run each. From five neurons per block to one, the maximum hidden-query time fell from 68.5 to 2.6 seconds and sampled RSS from 610 to 190 MiB, while ESBMC calls rose from fourteen to twenty-two.\par
+The manuscript's Figure 2 repeats this comparison at wider hidden layers.}
+\end{frame}
+
+% ================================================================== 20
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC Fig.\ 2, reproduced from the accepted manuscript}
+\begin{frame}{Block-Size Trend at Hidden Widths 10, 25 and 100}
+\vskip1mm
+\begin{columns}[T]
+\column{.48\textwidth}\centering
+  {\scriptsize\nv{(a) Maximum hidden-query time (s), log scale}}\\[1mm]
+  \includegraphics[width=\linewidth]{figures/ladc_fig2a.png}
+\column{.48\textwidth}\centering
+  {\scriptsize\nv{(b) Sampled process-tree RSS (MiB)}}\\[1mm]
+  \includegraphics[width=.96\linewidth]{figures/ladc_fig2b.png}
+\end{columns}
+\vskip1.5mm
+{\scriptsize\gy{MNIST sample 3\dt raw $\varepsilon=0.25$\dt one run's maximum per point\dt 300 s per-query limit}\par}\vskip1mm
+{\scriptsize\nv{Same trend at hidden widths 25 and 100; this supports query decomposition within the evaluated fully connected networks only.}\par}
+\note{15:30--16:05 \dt 35 s\par
+This is Figure 2 of the paper: sample three, raw radius one quarter, one run per point under the 300-second limit. Left, maximum hidden-query time on a log scale; right, sampled process-tree memory. Hidden widths 10, 25 and 100 show the same trend: smaller blocks give smaller individual queries. This supports decomposition within these fully connected networks, not unrestricted scalability.\par
+Next, accuracy and storage of the selected formats.}
+\end{frame}
+
+% ================================================================== 21
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC Table 2 ($\beta=2$, 300 s per query), \S5.3 and conclusions}
+\begin{frame}{Accuracy and Nominal Storage Reduction}
+\vskip1mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{25mm}L{36mm}R{26mm}R{50mm}@{}}
+\headrow\tH{Network} & \tH{Selected $Q\Lsup{l}$} & \tH{C acc.\ (\%)} & \tH{Runtime (s), median [Q1, Q3]}\\
+\textbf{Iris 10x10} & 7--10 / 11--15 / 6--8 & $89.00\pm3.16$ & 8.1 [7.4, 8.8]\\
+\textbf{Seeds 15} & 7 / 6--7 & $90.48\pm0.00$ & 3.8 [3.8, 4.0]\\
+\textbf{MNIST 10} & 12--13 / 8 & $89.72\pm0.03$ & 411 [390, 1899]\\
+\textbf{MNIST 10x10} & 13 / 13--14 / 8 & $89.90\pm0.01$ & 2763 [2756, 2764]\\
+\textbf{MNIST 25} & 10--13 / 7--8 & $91.31\pm0.36$ & 1174 [873, 1438]\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\footnotesize\nv{Nominal packed-parameter reduction: 59.6--78.4\%} relative to float32.\par}\vskip1.5mm
+{\scriptsize Representation estimate: int64\_t parameter arrays; deployed RAM, latency and energy unmeasured.\par}\vskip1.5mm
+{\scriptsize Generated C matched the Python fixed-point reference on all full test splits: empirical agreement, not formal equivalence.\par}\vskip1.5mm
+{\scriptsize\gy{MNIST 100 (784$\to$100$\to$10; Q 12 / 8; 97.70\%; 3637.7 s) is a separate exploratory run on one region, outside the 26-region denominator.}\par}
+\note{16:05--17:00 \dt 55 s\par
+This is Table 2 of the paper for the five primary networks. Selected widths range from 6 to 15 bits per layer. Mean full-test accuracy of the generated C runs from 89.00 to 91.31 percent, and median pipeline runtime from about four seconds on Seeds to about 46 minutes on MNIST 10 by 10. Weighted by parameter count, the widths imply a nominal packed reduction of 59.6 to 78.4 percent against float32, a representation estimate, since the backend stores int64\_t arrays. The generated C matched the Python fixed-point reference on every full test split, an empirical check rather than formal equivalence. MNIST 100 is one exploratory region outside the 26.\par
+How does this relate to other tools?}
+\end{frame}
+
+% ================================================================== 22
+\meta{EXPERIMENTAL EVALUATION AND RESULTS}{LADC \S5.2, Table 3\dt Zhang et al.\ [27]\dt Matos Jr.\ et al.\ [19]}
+\begin{frame}{Comparison with Quadapter and CEG4N}
+{\footnotesize\nv{Corresponding saved MNIST cases at raw $\varepsilon=0.25$\dt reported verification outcome / elapsed wall time}\par}
+\vskip2.5mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{17mm}R{10mm}L{43mm}L{31mm}L{33mm}@{}}
+\headrow\tH{Model} & \tH{Sample} & \tH{PreQ-BMC: encoded C contract} & \tH{Quadapter: preimage} & \tH{CEG4N: equivalence}\\
+MNIST 10 & 3 & Contracts verified / 117.4 s & Verified / 6.9 s & Timeout / 1209.9 s\\
+MNIST 25 & 2228 & Contracts verified / 571.1 s & Verified / 6.9 s & Timeout / 1209.5 s\\
+MNIST 25 & 3 & Contracts verified / 1174.3 s & Verified / 6.9 s & Timeout / 1208.8 s\\
+MNIST 25 & 9389 & Contracts verified / 1702.4 s & Verified / 8.0 s & Timeout / 1222.3 s\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\scriptsize Different properties: generated integer C contract, preimage containment in the quantization model, top-1 equivalence of float and quantized networks.\par}\vskip1.5mm
+{\scriptsize Different budgets and precision searches; Keras/ONNX tensor identity was not independently established.\par}\vskip2mm
+{\footnotesize\nv{These results position the tools; they do not show superiority.}\par}
+\note{17:00--17:45 \dt 45 s\par
+This is Table 3: the four MNIST cases at raw radius one quarter that the three tools ran. PreQ-BMC verified its encoded C contracts in 117 to 1702 seconds; we label this Contracts verified because the raw pipeline status was PARTIAL\_VERIFIED. Quadapter verified preimage containment in seven to eight seconds. CEG4N timed out after about twenty minutes on top-1 equivalence. These are different properties under different budgets and precision searches, and identity between the Keras and ONNX models was not independently established. The table positions the tools; it does not rank them.\par
+Now, what exactly does our guarantee cover?}
+\end{frame}
+
+% ================================================================== 23
+\meta{LIMITATIONS AND FUTURE WORK}{Conceptual illustration, not experimental data\dt LADC \S5.3 and conclusions}
+\begin{frame}{Scope of the Encoded-Domain Guarantee}
+\vskip1mm
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % real region
+  \draw[ladcnavy,line width=.9pt,fill=ladccard] (0.3,-1.05) rectangle (2.5,1.05);
+  \fill[ladcnavy] (1.4,0.15) circle (.75mm); \node[font=\small] at (1.4,-0.25) {$x_0$};
+  \node[font=\small\bfseries,text=ladcnavy] at (1.4,1.35) {Real input region};
+  \node at (1.4,-1.4) {$\Beps$};
+  % encoder arrow
+  \draw[arr] (2.9,0) -- (5.2,0);
+  \node[font=\scriptsize\bfseries,text=ladcnavy,align=center,anchor=south] at (4.05,0.1) {Input\\ encoder $q$};
+  % encoded points
+  \foreach \i in {0,...,3}{\foreach \j in {0,...,3}{\fill[ladcnavy] ({5.9+0.46*\i},{0.69-0.46*\j}) circle (.75mm);}}
+  \node[font=\small\bfseries,text=ladcnavy] at (6.6,1.35) {Encoded inputs};
+  \node at (6.6,-1.4) {$q(\Beps)$};
+  % open step
+  \draw[-{Stealth[length=2mm]},ladcamber,line width=.9pt,dashed] (7.9,0) -- (10.25,0);
+  \node[font=\scriptsize\bfseries,text=ladcamber,align=center,anchor=south] at (9.07,0.12) {Coverage not\\ independently\\ established};
+  \node[font=\normalsize\bfseries,text=ladcamber] at (9.07,-0.42) {?};
+  % assumed integer box
+  \draw[ladcgreen,line width=.9pt] (10.5,-1.05) rectangle (14.6,1.05);
+  \foreach \i in {0,...,7}{\foreach \j in {0,...,3}{\fill[ladclight] ({10.89+0.475*\i},{0.69-0.46*\j}) circle (.6mm);}}
+  \node[font=\small\bfseries,text=ladcgreen] at (12.55,1.35) {Assumed integer domain};
+  \node[text=ladcgreen] at (12.55,-1.4) {$\Ain{1}$};
+  % obligation
+  \node[font=\footnotesize\bfseries,text=ladcblue] at (7.3,-1.95) {Coverage obligation for the deployed encoder};
+  \node[font=\Large,text=ladcnavy] at (7.3,-2.5) {$q(\Beps)\ \subseteq\ \Ain{1}$};
+\end{tikzpicture}
+\vskip2mm
+{\small\gr{Established:} Strict class dominance over the assumed integer domain, under the stated proof assumptions.\par}\vskip2mm
+{\small\am{Remaining obligation:} Establish that the encoded input set is contained in the verified domain.\par}
+\note{17:45--18:30 \dt 45 s\par
+This is a conceptual picture, not data. On the left is the real input region around x zero. The input encoder maps it to a set of integer points. On the right is the integer box that the first C harness assumes, and over that box the C-level robustness result is established, under the stated proof assumptions. The dashed arrow is the open step: we have not independently shown that every encoded point lies inside that box. That inclusion, written below, is the remaining obligation.\par
+It is also the first limitation on the next slide.}
+\end{frame}
+
+% ================================================================== 24
+\meta{LIMITATIONS AND FUTURE WORK}{LADC \S5.3--\S6}
+\begin{frame}{Limitations and Future Work}
+\vskip3mm
+{\footnotesize\tabsetup\renewcommand{\arraystretch}{1.75}
+\begin{tabular}{@{}L{48mm}L{95mm}@{}}
+\headrow\tH{Limitation} & \tH{Future work}\\
+\textbf{Input-encoding coverage} & Formal real-to-integer robustness transfer\\
+\textbf{Trusted proof components} & Independently checkable certificates; validated arithmetic assumptions\\
+\textbf{Scalability} & Larger networks and adaptive decomposition\\
+\textbf{Relational refinement overhead} & Efficient cut selection and validation\\
+\textbf{Experimental limitations} & Controlled baseline comparisons, repeated measurements, packed storage, embedded deployment evaluation\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\scriptsize\gy{Measured: cut validation took 82.3\% of recorded ESBMC time, without more verified regions in the evaluated ablation.}\par}
+\note{18:30--19:15 \dt 45 s\par
+Five limitations, each with a direction. First, the encoder coverage we just saw: the goal is a formal transfer from real inputs to the integer domain. Second, the proof trusts components such as the harness generator, the solver and the int128 bound; checkable certificates and validated arithmetic assumptions would reduce that trust. Third, scalability to larger networks, with adaptive decomposition. Fourth, relational cuts: validating them took 82.3 percent of recorded ESBMC time, and the ablation showed no additional verified regions. Fifth, the evaluation needs controlled baselines, repeated timings, packed storage and measurements on an embedded target.\par
+With those limits stated, here are the conclusions.}
+\end{frame}
+
+% ================================================================== 25
+\meta{CONCLUSIONS}{LADC \S5--\S6\dt Tables 2--4}
+\begin{frame}{Conclusions}
+\vskip6mm
+{\small\renewcommand{\arraystretch}{2.6}
+\begin{tabular}{@{}L{30mm}L{100mm}@{}}
+\hl{Integration} & Preimage-guided synthesis integrated with bit-precise verification of generated C.\\
+\hl{Verification} & Verified contracts and strict output margins over the 26 configured encoded domains, subject to the stated proof assumptions.\\
+\hl{Query cost} & Block-wise decomposition reduced individual verification costs in the reported experiments.\\
+\hl{Storage} & Nominal packed-parameter reductions of 59.6\%--78.4\%.
+\end{tabular}}
+\note{19:15--19:50 \dt 35 s\par
+Four conclusions. First, PreQ-BMC integrates preimage-guided synthesis with bit-precise verification of the generated fixed-point C. Second, contracts and strict output margins verified on all 26 configured encoded domains, under the stated proof assumptions. Third, block-wise decomposition reduced the cost of individual queries in the reported experiments. Fourth, the selected formats imply nominal packed-parameter reductions of 59.6 to 78.4 percent.\par
+Thank you; I am happy to take questions.}
+\end{frame}
+
+% ================================================================== 26 thank you
+\meta{}{}\nologo
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0] (sbc) at ([xshift=6mm,yshift=-8mm]current page.north west) {\includegraphics[height=17mm]{figures/sbc_logo.png}};
+  \node[anchor=north west,inner sep=0,text width=122mm,align=left] at ([xshift=10mm,yshift=-1mm]sbc.north east) {%
+    {\fontsize{18}{21}\selectfont\nv{Thank you. Questions?}}\\[3mm]
+    {\small Preimage-Guided Bit-Precise Verification of Fixed-Point Quantized Neural Networks}\\[4mm]
+    {\scriptsize João Victor L. de Souza\dt souza.joao@ufam.edu.br\\ Janislley O. de Sousa\dt janislley.sousa@ufam.edu.br\\
+     Iury V. de Bessa\dt iurybessa@ufam.edu.br\\ Eddie B. L. Filho\dt eddie.filho@tpv-tech.com\\ Lucas C. Cordeiro\dt lucascordeiro@ufam.edu.br\par}};
+  \node[anchor=south west,inner sep=0,text width=118mm,align=left] at ([xshift=6mm,yshift=17mm]current page.south west) {%
+    {\scriptsize\nv{Acknowledgements}}\\[.5mm]
+    {\fontsize{5.5}{6.6}\selectfont\gy{CETELI and the Department of Electrical Engineering, Federal University of Amazonas (UFAM). Financed in part by CAPES, Brazil (Finance Code 001), and by Instituto Serrapilheira (Grant R-2401-46686).}\par}};
+  \node[anchor=south west,inner sep=0,font=\fontsize{5}{6}\selectfont,text=ladcgrey] at ([xshift=6mm,yshift=7mm]current page.south west) {15th Latin-American Symposium on Dependable and Secure Computing (LADC 2026)};
+  \node[anchor=south east,inner sep=0] at ([xshift=-6mm,yshift=7mm]current page.south east) {\includegraphics[height=11mm]{figures/ufam_logo.png}};
+\end{tikzpicture}
+\note{19:50--20:00 \dt 10 s\par
+Thank you to my coauthors, our institutions and our funders. I welcome questions about the arithmetic, the contracts or the experiments.}
+\end{frame}
+
+% ================================================================== BACKUPS
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Mathematical notation}
+\vskip3mm
+\begin{columns}[T]
+\column{.31\textwidth}\scriptsize
+  {\footnotesize\hl{Networks and inputs}}\\[2mm]
+  $N$\ \ floating-point network\\[1mm]
+  $\Nhat$\ \ quantized network, as computed by the generated C\\[1mm]
+  $x_0$\ \ reference input;\ \ $x$\ \ any input in the region\\[1mm]
+  $\Beps$\ \ inputs within $L_\infty$ distance $\varepsilon$ of $x_0$ (clipped)\\[1mm]
+  $t$\ \ target class;\ \ $j$\ \ competitor class, $j\neq t$
+\column{.31\textwidth}\scriptsize
+  {\footnotesize\hl{Quantization}}\\[2mm]
+  $\zeta\Lsup{l}$\ \ format of layer $l$: $(I\Lsup{l},F\Lsup{l})$\\[1mm]
+  $I\Lsup{l}$\ \ integer bits (sign not counted)\\[1mm]
+  $F\Lsup{l}$\ \ fractional bits\\[1mm]
+  $Q\Lsup{l}=1+I\Lsup{l}+F\Lsup{l}$\ \ word length\\[1mm]
+  integer $n$ stands for $n\cdot2^{-F}$\\[1mm]
+  $q$\ \ input encoder: clip, scale, round, saturate
+\column{.31\textwidth}\scriptsize
+  {\footnotesize\hl{Verification and contracts}}\\[2mm]
+  $\Ain{l}$\ \ assumed integer input box of layer $l$\\[1mm]
+  $\Gpre{l}$\ \ guarantee on the clamped pre-activation\\[1mm]
+  $\Gact{l}=\rho(\Gpre{l})$\ \ after ReLU $\rho$\\[1mm]
+  $P\Lsup{l}$\ \ backward preimage (sufficient region)\\[1mm]
+  $\delta\Lsup{l}$\ \ per-neuron error budget (integer units)\\[1mm]
+  $\Psi_j$\ \ output margin: $t$ beats $j$ over $\Ain{L}$
+\end{columns}
+\vskip6mm
+{\scriptsize\gy{$\forall$ for all\quad $\in$ belongs to\quad $\subseteq$ is contained in\quad $\wedge$ and\quad $\neg$ not\quad Hats ($\Nhat,\hat z,\hat a,\hat W,\hat b$): integer values of the generated C}\par}
+\note{Q\&A backup \dt untimed\par
+Use the left column for the input domain and target, the middle column for layer formats, and the right column for contract notation. Hats mark quantities in the quantized computation.}
+\end{frame}
+
+\meta{}{LADC Algorithm 1 and Fig.\ 1\dt Quadapter [27]}
+\begin{frame}{Backup\dt Algorithm 1, from source to logits}
+\vskip5mm
+{\small\renewcommand{\arraystretch}{2.1}
+\begin{tabular}{@{}>{\color{ladcblue}\bfseries}r@{\hskip6mm}L{128mm}@{}}
+1 & Check source eligibility with DeepPoly. Compute backward preimages with CBC.\\
+2 & Build the first assumed integer box from normalized endpoints.\\
+3 & For each hidden layer, try candidate formats. Build the integer target and error budget.\\
+4 & Check every block in C. On success, carry the checked post-activation box forward.\\
+5 & Check strict dominance against each rival on the final box. An unresolved obligation leaves the case inconclusive.
+\end{tabular}}
+\note{Q\&A backup \dt untimed\par
+DeepPoly checks eligibility. CBC proposes sufficient preimages. Iterate candidate formats at each hidden layer. Every required block must pass before its checked post-activation box can seed the next layer. An unsettled layer or output rival leaves the property inconclusive.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Derived implementation-error budget}
+\vskip3mm
+\centering
+$\displaystyle\delta_i\Lsup{l}=\Bigl\lceil\frac{\sum_k M_k}{2S\Lsup{l-1}}\Bigr\rceil+1+\Bigl\lceil\frac{S\Lsup{l}}{S\Lsup{l-1}}\sum_k\bigl|W_{ik}\Lsup{l}\bigr|\,\delta_k\Lsup{l-1}\Bigr\rceil$\hfill(Eq.\ 9)\\[3mm]
+$S\Lsup{l}=2^{F\Lsup{l}},\qquad M_k=\max\bigl|\hat a_k\Lsup{l-1}\bigr|\ \text{over}\ \Ain{l}$\hfill(Eq.\ 10)\\[3mm]
+$\hat T\Lsup{l}=\bigl[\lfloor S\Lsup{l}p^-\rfloor+\delta\Lsup{l},\ \lceil S\Lsup{l}p^+\rceil-\delta\Lsup{l}\bigr]$\hfill(Eq.\ 11 in integer units; $p^\pm$ real)\\[4mm]
+\raggedright\scriptsize
+First term: weight quantization. Second (+1): rescaling and bias quantization. Third: error inherited from the previous layer.\\[1.5mm]
+Implementation: $\hat P\Lsup{l}=[\lfloor S\Lsup{l}p^-\rfloor,\lceil S\Lsup{l}p^+\rceil]$ (outward). If $\hat T\Lsup{l}$ is nonempty, $\hat T\Lsup{l}\oplus[-\delta\Lsup{l},\delta\Lsup{l}]=\hat P\Lsup{l}$ in exact integer arithmetic; empty in any coordinate $\Rightarrow$ reject the candidate.\\[1.5mm]
+The harness asserts $\hat z\Lsup{l}\in\hat T\Lsup{l}\oplus[-\delta\Lsup{l},\delta\Lsup{l}]$. Because $\hat P\Lsup{l}\supseteq S\Lsup{l}\cdot P\Lsup{l}$, this check alone does not imply $\hat z\Lsup{l}/S\Lsup{l}\in P\Lsup{l}$.\\[1.5mm]
+\gy{Example: $P=[0.1,1.2]$, $S=8$ gives $\hat P=[0,10]$; code 10 decodes to $1.25\notin P$. With $\delta=3$, $\hat T=[3,7]$ and $\hat T\oplus[-3,3]=[0,10]$.}
+\note{Q\&A backup \dt untimed\par
+The three terms account for weight rounding, rescaling and bias, and propagated error. All budgets are in integer units. Reject a candidate if deflation leaves an empty coordinate. The C check determines whether the candidate respects the permitted bounds. The preimage bounds are real; the implementation scales them by S and rounds outwards before subtracting the integer budget, so the paper's Eq.\ 11 is evaluated in integer units. Outward rounding enlarges the box, so an integer check does not by itself imply real-valued containment in the preimage. The worked numbers: P from 0.1 to 1.2 at S equal to 8 becomes codes 0 to 10; code 10 decodes to 1.25, outside P. With delta 3 the target is 3 to 7, and expanding it back by 3 returns 0 to 10, so the budget decides feasibility and cancels in the final assertion.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}[fragile]{Backup: A generated block harness (excerpt)}
+\vskip1mm
+\begin{lstlisting}
+for (int i = 0; i < LAYER_SIZE; ++i) {        /* neurons of this block */
+  __int128 s_lb = 0, s_ub = 0;
+  for (int j = 0; j < INPUT_SIZE; ++j) {      /* sign-aware interval MAC */
+    long long w = weights[i][j];
+    s_lb = mac_i128(s_lb, w, (w >= 0) ? in_lo[j] : in_hi[j]);
+    s_ub = mac_i128(s_ub, w, (w >= 0) ? in_hi[j] : in_lo[j]);
+  }
+  __int128 lb = div_round_half_away_from_zero_i128(s_lb, 256) + biases[i];
+  __int128 ub = div_round_half_away_from_zero_i128(s_ub, 256) + biases[i];
+  clamp_bounds_to_signed_range(&lb, &ub, TOTAL_BITS);   /* Q = 13 */
+  __ESBMC_assert(lb >= target_lo[i] - delta[i] &&
+                 ub <= target_hi[i] + delta[i], "layer contract");
+}
+\end{lstlisting}
+\vskip.5mm
+{\fontsize{5.6}{6.8}\selectfont\gy{Simplified from layers/blocks/layer\_0\_block\_0\_n0\_2\_Q13\_F8.c (MNIST 10, $\beta=2$, raw $\varepsilon=0.25$). Checked with ESBMC 7.11.0, Z3 bit-vectors, full unwinding and unwinding assertions.}}\\[1mm]
+{\fontsize{5.6}{6.8}\selectfont\gy{With bound tightening, the generated harness also asserts both endpoints against the proposed enclosure $E\Lsup{l}$ (not shown).}}\\[1mm]
+{\fontsize{5.6}{6.8}\selectfont\gy{The deployment backend uses the same helpers: mac\_i128, div\_round\_half\_away\_from\_zero\_i128, clamp\_to\_signed\_range\_i128.}}
+\note{Q\&A backup \dt untimed\par
+This simplified excerpt illustrates the sign-aware interval MAC and the first endpoint assertion. With tightening, the generated harness also checks the endpoints against the proposed reachable enclosure. The output rival harness uses symbolic activations.\par
+For each hidden neuron, the sign of each weight determines the affine extrema over the input box. Rounding by a positive scale, adding bias and clamping are monotone. ESBMC checks the generated C endpoint assertions. This mathematical argument extends them across the box. The argument trusts harness generation and agreement with the backend, representability of \_\_int128 intermediates, Python composition, and the solver's implementation of the modeled C semantics.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Why block-wise verification is sound}
+\vskip5mm
+\centering
+$\forall\,\hat a\in\Ain{l}:\ \bigwedge_{i=1..m}G_i\Lsup{l}(\hat a)\ \ \Longleftrightarrow\ \ \bigwedge_{r=1..K}\ \forall\,\hat a\in\Ain{l}:\ \bigwedge_{i\in B_r}G_i\Lsup{l}(\hat a)$\quad(Eq.\ 13)
+\vskip6mm\raggedright
+\begin{itemize}\small\setlength{\itemsep}{2.2mm}
+\item $B_1,\dots,B_K$ are disjoint and cover $\{1,\dots,m\}$: every output neuron is in exactly one block.
+\item Every block uses the same quantified domain $\Ain{l}$ and the same format $\zeta\Lsup{l}$.
+\item $\forall$ distributes over $\wedge$, so the conjunction of the block proofs is the layer proof.
+\item Each neuron's output depends only on the layer input, not on other outputs of the same layer.
+\item Not allowed: a smaller domain per block, a missing neuron, a different format per block.
+\end{itemize}
+\note{Q\&A backup \dt untimed\par
+Disjoint blocks cover all neuron indices. The same complete input box and format apply in every conjunct. A partition of the output indices distributes a universal conjunction without changing the original guarantee.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Output-layer verification obligations}
+\vskip3mm
+{\footnotesize\hl{Interval check per competitor $j\neq t$ (sufficient, not necessary)}\par}\vskip2mm
+\centerline{$G_t^- - \delta_t\ >\ G_j^+ + \delta_j$\qquad(Eq.\ 16)}
+\vskip4mm
+{\footnotesize\hl{ESBMC obligation for every unresolved competitor}\par}\vskip2mm
+\centerline{$\Psi_j\equiv\forall\,\hat a\Lsup{L-1}\in\Ain{L}\cap C_{\mathrm{cuts}}:\ \ \hat y_t(\hat a\Lsup{L-1})>\hat y_j(\hat a\Lsup{L-1})$\qquad(Eq.\ 17)}
+\vskip5mm
+\begin{itemize}\footnotesize\setlength{\itemsep}{1.8mm}
+\item Eq.\ 16 can fail without a violation: the two extrema may come from different hidden vectors.\\
+  \gy{Example: $y_t=h+1$, $y_j=h$, $h\in[0,3]$: intervals $[1,4]$ and $[0,3]$ overlap, yet $y_t-y_j=1$ for every $h$.}
+\item Verifying $\Psi_j$ for every $j\neq t$ closes the assume-guarantee chain.
+\item $C_{\mathrm{cuts}}$: conjunction of formally validated relational cuts only.
+\end{itemize}
+\note{Q\&A backup \dt untimed\par
+Equation 16 gives a sufficient interval screen. For the evaluated tightened path the analytic shortcut is disabled and every rival receives an ESBMC check. Equation 17 uses a common symbolic activation vector for both logits. In the example, comparing the separate intervals one to four and zero to three fails, but on a shared h the target always wins by exactly one.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Benchmarks, formats and runtimes (Table 2)}
+\vskip2mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{23mm}L{23mm}R{12mm}L{24mm}R{18mm}R{27mm}@{}}
+\headrow\tH{Network} & \tH{Shape} & \tH{Contracts} & \tH{Selected $Q\Lsup{l}$} & \tH{C acc.\ (\%)} & \tH{Runtime (s) [Q1, Q3]}\\
+\textbf{Iris 10x10} & 4$\to$10$\to$10$\to$3 & 10/10 & 7--10 / 11--15 / 6--8 & $89.00\pm3.16$ & 8.1 [7.4, 8.8]\\
+\textbf{Seeds 15} & 7$\to$15$\to$3 & 3/3 & 7 / 6--7 & $90.48\pm0.00$ & 3.8 [3.8, 4.0]\\
+\textbf{MNIST 10} & 784$\to$10$\to$10 & 5/5 & 12--13 / 8 & $89.72\pm0.03$ & 411 [390, 1899]\\
+\textbf{MNIST 10x10} & 784$\to$10$\to$10$\to$10 & 5/5 & 13 / 13--14 / 8 & $89.90\pm0.01$ & 2763 [2756, 2764]\\
+\textbf{MNIST 25} & 784$\to$25$\to$10 & 3/3 & 10--13 / 7--8 & $91.31\pm0.36$ & 1174 [873, 1438]\\
+\textbf{MNIST 100 (exploratory)} & 784$\to$100$\to$10 & 1/1 & 12 / 8 & 97.70 & 3637.7\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\scriptsize\gy{$\beta=2$ and 300 s per query. Contracts: verified encoded-domain contracts / configured regions. MNIST 100 is a single exploratory run and is not part of the 26-region denominator.}\par}
+\note{Q\&A backup \dt untimed\par
+Read Table 2 by row. Accuracy is the mean and sample standard deviation across the region-specific configurations. Runtime is the median with first and third quartiles. MNIST 100 is a separate single exploratory case.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Block-size controls (Table 4)}
+\vskip2mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{32mm}R{8mm}R{15mm}R{19mm}R{20mm}R{17mm}R{12mm}@{}}
+\headrow\tH{Decomposition} & \tH{$\beta$} & \tH{Limit (s)} & \tH{Pipeline (s)} & \tH{Max query (s)} & \tH{RSS (MiB)} & \tH{Calls}\\
+\textbf{1-neuron blocks} & 1 & 300 & 100.8 & 2.6 & 190 & 22\\
+\textbf{2-neuron blocks} & 2 & 300 & 117.4 & 8.9 & 332 & 17\\
+\textbf{5-neuron blocks} & 5 & 300 & 209.2 & 68.5 & 610 & 14\\
+\textbf{One 10-neuron block} & 10 & 900 & 447.8 & 378.3 & 1091 & 13\\
+\textbf{Full hidden layer} & 0 & 1200 & 529.0 & 454.1 & 1089 & 13\\\bottomrule
+\end{tabular}}
+\vskip3mm
+{\scriptsize\gy{MNIST 10, sample 3, raw $\varepsilon=0.25$; all rows have verified encoded contracts. Single runs. Max query and RSS: largest hidden-contract query and sampled process-tree memory. Calls: all ESBMC invocations.}\par}\vskip3mm
+{\scriptsize The baseline and single-block experiments were conducted separately, using different verification time limits. Their runtime ratio to the block-size evaluation is not a controlled speed-up.\par}
+\note{Q\&A backup \dt untimed\par
+The first three rows use the same 300-second per-query limit. The last two run with 900 and 1,200 seconds. Both earlier baseline experiments completed. The separate experiments do not support a controlled total-runtime speedup estimate.}
+\end{frame}
+
+\meta{}{LADC \S5.3\dt paired ablation and ESBMC time over the experimental runs}
+\begin{frame}{Backup\dt Relational Cut Ablation}
+\vskip9mm
+\begin{columns}[T]
+\column{.36\textwidth}{\fontsize{30}{32}\selectfont\nv{82.3\%}}
+\column{.58\textwidth}{\large Share of recorded ESBMC time spent validating cuts across the experimental runs.}
+\end{columns}
+\vskip9mm
+{\large Across 26 region-matched pairs at $\beta=2$, both settings selected identical formats and verified the same number of regions.\par}\vskip5mm
+{\small\gy{308 validation attempts: 100 succeeded, 208 timed out.}\par}\vskip2mm
+{\small\textcolor{ladcblue}{Twenty pairs shared a source revision and six differed. Timing differences have several possible causes.}\par}
+\note{Q\&A backup \dt untimed\par
+The paired ablation preserved the selected formats and number of successful regions. Some pairs used different revisions, and timing was not replicated. The 82.3 percent refers to recorded ESBMC time across the experimental runs, not to end-to-end runtime. Of 308 cut validations, 100 succeeded and 208 timed out; a timed-out cut is simply discarded, which keeps the output query conservative.}
+\end{frame}
+
+\meta{}{\backupsrc}
+\begin{frame}{Backup: Quadapter and CEG4N: what each result means}
+\vskip2mm
+{\scriptsize\tabsetup
+\begin{tabular}{@{}L{19mm}L{50mm}L{28mm}L{40mm}@{}}
+\headrow\tH{Tool} & \tH{Verified means} & \tH{Object analysed} & \tH{In the 4 MNIST cases}\\
+\textbf{PreQ-BMC} & Encoded C contracts and output margins hold (integer C semantics) & Generated C harnesses & 4 cases with verified contracts, 117--1702 s\\
+\textbf{Quadapter [27]} & Abstract reachable sets lie within MILP preimages & Quantization model & 4 Verified, 6.9--8.0 s\\
+\textbf{CEG4N [19]} & Top-1 equivalence of float and quantized networks over the region & Network pair (ONNX) & 4 Timeout, 1208.8--1222.3 s\\\bottomrule
+\end{tabular}}
+\vskip3mm
+\begin{itemize}\scriptsize\setlength{\itemsep}{1.2mm}
+\item Same models, samples and $L_\infty$ radii; different proof obligations, budgets and precision searches.
+\item Keras/ONNX tensor identity was not established by the export.
+\item Supports positioning and capability claims, not general comparative superiority.
+\end{itemize}
+\note{Q\&A backup \dt untimed\par
+This table summarizes the four corresponding MNIST cases in Table 3. Quadapter checks preimage containment and CEG4N asks about top-1 equivalence. Timeouts are inconclusive. The budgets, properties and representations differ.}
+\end{frame}
+
+\meta{}{LADC \S5.3}
+\begin{frame}{Backup\dt The initial robustness evaluation}
+\vskip12mm
+\begin{columns}[T]
+\column{.3\textwidth}{\fontsize{30}{32}\selectfont\nv{1 / 10}}
+\column{.64\textwidth}{\large One earlier MNIST case met the deployed-transfer criterion. Nine remained inconclusive.}
+\end{columns}
+\vskip12mm
+{\small\textcolor{ladcblue}{The 26-case encoded-domain suite uses a later pipeline revision and a different success criterion.}\par}
+\note{Q\&A backup \dt untimed\par
+Section 5.3 reports one successful deployed transfer and nine inconclusive cases from earlier work. These observations come from an earlier pipeline revision. They do not reclassify any of the 26 current encoded-domain cases.}
+\end{frame}
+
+% ------------------------------------------------------------------ new backups (from the technical handbook)
+\meta{}{Technical handbook, Ch.\ 8\dt illustrative integers\dt LADC \S4.4}
+\begin{frame}{Backup: Why two extremal executions cover the box}
+\vskip1mm
+\begin{columns}[T]
+\column{.44\textwidth}
+  {\footnotesize\hl{1. Exact affine extrema (sign-aware)}}\\[1mm]
+  {\scriptsize $z=3x-2y+1$,\quad $x\in[0,2]$,\quad $y\in[1,3]$}\\[1mm]
+  \begin{tikzpicture}[x=2.1cm,y=0.95cm]
+    \fill[ladccard] (0,1) rectangle (2,3);
+    \draw[ladcnavy,line width=.7pt] (0,1) rectangle (2,3);
+    \node[font=\scriptsize,text=ladcgrey] at (1,2) {input box};
+    \draw[ladcgrey,line width=.7pt,fill=white] (0,1) circle (1.1mm);
+    \draw[ladcgrey,line width=.7pt,fill=white] (2,3) circle (1.1mm);
+    \fill[ladcamber] (0,3) circle (1.1mm);
+    \fill[ladcgreen] (2,1) circle (1.1mm);
+    \node[font=\scriptsize,anchor=north,text=ladcgrey] at (0,0.88) {$(0,1)$: $-1$};
+    \node[font=\scriptsize,anchor=south,text=ladcgrey] at (2,3.12) {$(2,3)$: $+1$};
+    \node[font=\scriptsize\bfseries,anchor=south,text=ladcamber] at (0,3.12) {$(0,3)$: $-5$ min};
+    \node[font=\scriptsize\bfseries,anchor=north,text=ladcgreen] at (2,0.88) {$(2,1)$: $+5$ max};
+  \end{tikzpicture}\\[1mm]
+  {\scriptsize All-low and all-high corners ($\circ$) give only $-1$ and $+1$. Low $x$, high $y$ gives the minimum; the reverse gives the maximum.}
+\column{.52\textwidth}
+  {\footnotesize\hl{2. Monotone steps after the MAC}}\\[2mm]
+  \begin{tikzpicture}[x=1cm,y=1cm,st/.style={card,font=\scriptsize\bfseries,minimum width=27mm,minimum height=6mm},
+                      val/.style={font=\scriptsize,anchor=west}]
+    \foreach \t/\v/\y in {{MAC extrema}/{$[-11,\,17]$}/0,{RHAZ $\div$ 4}/{$[-3,\,4]$}/-0.85,{bias $+2$}/{$[-1,\,6]$}/-1.7,{clamp to Q3 $[-4,\,3]$}/{$[-1,\,3]$}/-2.55,{ReLU}/{$[0,\,3]$}/-3.4}{
+      \node[st] (s\y) at (1.4,\y) {\t}; \node[val] at (3.0,\y) {\v};}
+    \foreach \a/\b in {0/-0.85,-0.85/-1.7,-1.7/-2.55,-2.55/-3.4}{\draw[arr,line width=.6pt] (1.4,\a-0.3) -- (1.4,\b+0.3);}
+  \end{tikzpicture}\\[1mm]
+  {\scriptsize Each step is nondecreasing, so the order of the two endpoints is preserved.}
+\end{columns}
+\vskip2mm
+{\scriptsize\nv{ESBMC checks the two endpoint executions; the lemma extends the bound to every input in the box.}\ Premise: no overflow. With fan-in 784 and $|\text{operands}|\le2^{14}$, every MAC prefix stays below $2^{38}\ll2^{127}$.\par}
+\note{Q\&A backup \dt untimed. Use for the question: how do two deterministic endpoints prove a result for all inputs?\par
+Take z equals 3x minus 2y plus 1 on x from 0 to 2 and y from 1 to 3. The all-low and all-high corners give minus one and plus one, but the true extremes are minus five at low x, high y, and plus five at high x, low y. Each weight's sign picks the endpoint independently, because the input set is a box. After the MAC, rounding by a positive scale, adding a fixed bias, clamping and ReLU are all nondecreasing, so the two endpoints stay in order; the right column shows one illustrative chain. ESBMC checks the two endpoint executions in C; the monotonicity lemma is the mathematical step. The lemma needs exact arithmetic: with fan-in 784 and widths up to 15 bits the accumulator stays below two to the 38, far from the 128-bit limit. We did not enable ESBMC's overflow check, so this is a stated premise.}
+\end{frame}
+
+\meta{}{Technical handbook, Ch.\ 14\dt archived boundary diagnostic, not one of the 26 cases}
+\begin{frame}{Backup: Encoder coverage, a boundary example}
+\vskip2mm
+{\footnotesize\hl{One format: $F=3$, $S=8$, round half away from zero}\par}
+\vskip3mm
+\begin{tikzpicture}[x=1cm,y=1cm,b/.style={card,font=\scriptsize,minimum height=8mm,text width=34mm},
+                    g/.style={gcard,font=\scriptsize\bfseries,minimum height=8mm,minimum width=16mm}]
+  \node[b] (r1) at (2.0,0)  {True lower endpoint\\ $0.062499999999$};
+  \node[b] (r2) at (7.0,0)  {$\times 8 = 0.499999999992$\\ just below the half tie};
+  \node[g,draw=ladcamber,fill=ladcambertint,text=ladcamber] (r3) at (11.4,0) {code 0};
+  \node[b] (f1) at (2.0,-1.35) {float32 endpoint\\ $0.0625$ exactly};
+  \node[b] (f2) at (7.0,-1.35) {$\times 8 = 0.5$\\ exactly on the half tie};
+  \node[g] (f3) at (11.4,-1.35) {code 1};
+  \draw[arr] (r1) -- (r2); \draw[arr] (r2) -- (r3);
+  \draw[arr] (f1) -- (f2); \draw[arr] (f2) -- (f3);
+  \node[font=\scriptsize,text=ladcgrey,anchor=west] at (12.4,0) {reachable};
+  \node[font=\scriptsize,text=ladcgrey,anchor=west] at (12.4,-1.35) {box starts here};
+\end{tikzpicture}
+\vskip4mm
+{\small Assumed box $[1,8]$ misses code 0. In the archived toy, input code 0 loses the target.\par}\vskip3mm
+{\scriptsize\gr{Does not invalidate the 26 encoded results:} it refutes the general construction, not a published case. For the 13 MNIST cases, reconstructed exact and float32 endpoint codes agree.\par}\vskip1.5mm
+{\scriptsize\am{To close:} enclose the true endpoints exactly or with outward error control, and check their codes against $\Ain{1}$ per case.\par}
+\note{Q\&A backup \dt untimed. Use for: can every real input in the ball reach your proof domain?\par
+The integer theorem holds on the assumed box. Transfer to real inputs needs q of B inside A in one. In this archived toy diagnostic, the true lower endpoint is just below 0.0625; times eight it is just below the half tie, so it encodes to code zero. The implementation first converts the endpoint to float32, which makes it exactly 0.0625; times eight is exactly one half, which rounds away to code one. The box therefore starts at one and misses code zero, where the toy classifier loses the target. This is a counterexample to the general construction, not to any of the 26 results: for the 13 MNIST cases the reconstructed exact and float32 endpoint codes agree. Closing it needs a per-case encoder inclusion proof.}
+\end{frame}
+
+% ------------------------------------------------------------------ references
+\meta{}{\backupsrc}
+\begin{frame}{References}
+\vskip2mm\scriptsize\setlength{\parskip}{2.4mm}
+[6] Cordeiro et al. Neural Network Verification Is a Programming Language Challenge. ESOP, 2025.\par
+[7] Dantas et al. A comprehensive review of model compression techniques in machine learning. Applied Intelligence, 2024.\par
+[8] Gadelha et al. ESBMC v6.0: Verifying C programs using k-induction and invariant inference. TACAS, 2019.\par
+[19] Matos Jr.\ et al. CEG4N: Counterexample guided neural network quantization refinement. FoMLAS/NSV, 2022.\par
+[23] Singh et al. An abstract domain for certifying neural networks. POPL, 2019.\par
+[24] Song et al. QNNVerifier: A tool for verifying neural networks using SMT-based model checking. arXiv:2111.13110, 2021.\par
+[27] Zhang et al. Certified quantization strategy synthesis for neural networks. FM, 2024.\par
+\vskip2mm{\tiny\gy{Reference numbers follow the LADC manuscript.}}
+\end{frame}
+
+\begin{frame}{References (continued)}
+\vskip2mm\scriptsize\setlength{\parskip}{2.4mm}
+[1] Amir et al. An SMT-based approach for verifying binarized neural networks. TACAS, 2021.\par
+[2] Baranowski et al. An SMT theory of fixed-point arithmetic. IJCAR, 2020.\par
+[3] Barrett and Tinelli. Satisfiability Modulo Theories. Springer, 2018.\par
+[4] Bishop. Pattern Recognition and Machine Learning. Springer, 2006.\par
+[5] Clarke, Kroening and Lerda. A tool for checking ANSI-C programs. TACAS, 2004.\par
+[9] Gholami et al. A survey of quantization methods for efficient neural network inference. arXiv:2103.13630, 2021.\par
+[10] Giacobbe, Henzinger and Lechner. How many bits does it take to quantize your neural network? TACAS, 2020.\par
+\vskip2mm{\tiny\gy{Reference numbers follow the accepted LADC manuscript.}}
+\end{frame}
+
+\begin{frame}{References (continued)}
+\vskip2mm\scriptsize\setlength{\parskip}{2.4mm}
+[11] Han, Mao and Dally. Deep compression: Compressing deep neural networks with pruning, trained quantization and Huffman coding. 2016.\par
+[12] Hashemi et al. Understanding the impact of precision quantization on the accuracy and energy of neural networks. DATE, 2017.\par
+[13] Jacob et al. Quantization and training of neural networks for efficient integer-arithmetic-only inference. 2017.\par
+[14] Katz et al. Reluplex: An efficient SMT solver for verifying deep neural networks. CAV, 2017.\par
+[15] Katz et al. The Marabou framework for verification and analysis of deep neural networks. 2019.\par
+[16] Lechner et al. Quantization-aware interval bound propagation for training certifiably robust quantized neural networks. AAAI, 2023.\par
+\vskip2mm{\tiny\gy{Reference numbers follow the accepted LADC manuscript.}}
+\end{frame}
+
+\begin{frame}{References (continued)}
+\vskip2mm\scriptsize\setlength{\parskip}{2.4mm}
+[17] Lei et al. An intelligent network framework for driver distraction monitoring based on Res-SE-CNN. Scientific Reports, 2025.\par
+[18] Luo et al. Efficient recognition of Parkinson's disease mice on stepping characters with CNN. Scientific Reports, 2025.\par
+[20] Pulina and Tacchella. An abstraction-refinement approach to verification of artificial neural networks. 2010.\par
+[21] Pulina and Tacchella. Challenging SMT solvers to verify neural networks. AI Communications, 2012.\par
+[22] Schumacher et al. rcbc: COIN CBC MILP solver bindings. R package, 2024.\par
+[25] Song et al. QNNRepair: Quantized neural network repair. SEFM, 2023.\par
+[26] Szegedy et al. Intriguing properties of neural networks. arXiv:1312.6199, 2014.\par
+\vskip2mm{\tiny\gy{Reference numbers follow the accepted LADC manuscript.}}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,38 @@
+\pg{A breakpoint inside the weakest test margin}
+Consider \code{chain/margin/40-38/s1}, coordinate 10. Its incoming coefficient is $a=-10{,}496$. Since $a$ is negative, an upper support for the activation gives a lower bound on $ah$. The fact table supplies raw sides $l=-311$, $u=509$, each backed by its own chain for L3 neuron 10. Both are inside the signed clamp range. Thus $h=\relu(z)$ everywhere on this interval.
+
+The integer slope heuristic rounds $au/(u-l)$ to a nearby integer. Here
+\[
+ a'=\floor{\frac{2(-10496)(509)+820}{1640}}=-6515 .
+\]
+Rounding the slope can spoil a chord if its original intercept is retained. Instead compute the gap $a\relu(z)-a'z$. At $z=-311,0,509$ its values are $-2{,}026{,}165,0,-2{,}026{,}329$. Each segment is linear. Its minimum on the interval is therefore $d=-2{,}026{,}329$. Every allowed $z$ satisfies $-10496h\ge-6515z-2026329$.
+
+\begin{lstlisting}[language=C]
+// s1_relu_0.c:57-59. Line 57 also checks numeric envelopes.
+assert(l >= -32768 && u <= 32767 && l <= u
+       && d == lower_upper_constant(a, a_out, l, u));
+int64_t z_10 = (int16_t)nondet_long_long();
+assert(!(z_10 >= -311 && z_10 <= 509)
+       || relu_gap64(-10496, -6515, z_10) >= -2026329);
+\end{lstlisting}
+The first assertion uses constants. The last asks whether there exists a signed-16 $z$ in the interval with gap below $d$. That VC has a symbolic input. The implication localizes the interval to this coordinate even when many assertions share a file. The original chunk was \textsc{verified} (2.435 s). The step close sums \emph{all} retained intercepts: $327{,}680-30{,}452{,}096=-30{,}124{,}416$. Neither assertion establishes the two cited bounds. They require \code{chain/L3/n10/lower} and \code{chain/L3/n10/upper}. If one side were unavailable, this two-sided substitution could not be used in the composed result.
+
+\sub{What if saturation is possible?}
+The original shared \code{lemma_relu_upper.c}, lines 47--57, draws symbolic raw, lower and upper integers, restricts them to the recorded envelope, clamps raw to 16 bits and takes ReLU. Given $\mathrm{raw}\le u$, it asserts $h\le\max(u,0)$. Lower is unused in this rule. This implication survives saturation. The two-sided breakpoint rule above needs the stronger hypothesis that the whole cited interval lies between the rails.
+\src{Test 06267, L4 shard, shared lemma and chain 00038. The check record for the upper lemma is VERIFIED.}
+
+\pg{A rounding lemma that quantifies over accumulators}
+A rounded code can miss an exact rational value by half a code. Conservation of coefficient signs in a single affine step requires the error bound for \emph{every} covered accumulator. Test 06267's shared L4 \code{lemma_affine_rounding.c} is small enough to read in full after the helper definitions.
+\begin{lstlisting}[language=C]
+// Lines 47-49; original expressions, assertion label abbreviated.
+__int128 acc = (int64_t)nondet_long_long();
+__int128 error = 256 * div_round_half_away_from_zero_i128(acc,256)
+               - acc;
+__ESBMC_assert(error >= -128 && error <= 128, "half step");
+\end{lstlisting}
+Line 47 chooses an arbitrary signed-64 value and widens it. Line 48 uses the signed half-away helper with positive denominator 256 and computes the error in wide arithmetic. Line 49 asks whether an accumulator can make that error less than $-128$ or greater than $128$. At $128$, rounding to 1 gives $256-128=128$. At $-128$, rounding to $-1$ gives $-256+128=-128$. Both endpoints are necessary. The shared record is \textsc{verified}, 0.223 s. This is a universal scalar theorem on the stated domain. It does not run a convolution.
+
+Write $A_i=(Wh)_i$, $e_i=256\rh(A_i/256)-A_i$. Then $256 a_i r_i = a_i A_i+256a_i b_i+a_i e_i$ and $a_i e_i\ge-128|a_i|$ for either sign. Summing and dividing yields exactly the charge in Eq.~\eqref{eq:affine}. The sign need not be predicted per neuron. This choice permits all signs to incur the worst error simultaneously and can make a true property difficult to certify.
+
+\practice{Applicability to deployed arithmetic}{The static absolute MAC envelopes recorded for L0 to L4 of 06267 are respectively 892,108,800; 658,243,584; 3,963,617,280; 33,948,696,576; and 5,435,817,984. The maximum is below $2^{35}$, inside the domain exercised by the shared lemma. The trusted correspondence must include partial sums, bias, widths and helper implementation. The deployment accumulates in signed 128-bit arithmetic. A wide local harness alone cannot establish that every generated inference expression is safe.}
+\practice{Oral test}{What would break if the deployment rounded every product? The lemma would still describe one rounding call. The conversion of a whole row into one error $e_i$ would be invalid. Binding includes the location of the rounding operation as well as its formula.}

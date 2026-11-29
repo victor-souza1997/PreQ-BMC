@@ -1,0 +1,64 @@
+\ch{Learn a relation, then validate it}{Relational cuts}
+\lead{An assumption can strengthen a proof by removing impossible states. It must first be shown to hold on all reachable states.}
+If two hidden neurons both copy $x\in[0,1]$, then $h_1=h_2$. The independent intervals $[0,1]^2$ admit $(0,1)$. For logits $h_1-h_2+1$ and zero, that artificial state produces a tie. On the true diagonal the margin is exactly one.
+\fig{cuts}{The box contains both the diagonal and impossible joint states. A strip can remove part of the excess; equality is the limiting pair of inequalities $0\le h_1-h_2\le0$. The strip shown is a geometric illustration.}{}
+A relation takes the form $c^-\le d^\top h\le c^+$. In the historical output path, the row direction starts from the rival's real output weights minus the target's. The code bounds the resulting projection on a real hidden prefix by minimizing and maximizing it with MILP using DeepPoly bounds on ReLU phases. The direction is quantized, the bounds are converted to product-scale codes, and allowances are added for coefficient and inherited deviations. This produces a candidate relation. The numerical optimizer cannot by itself guarantee it holds on the integer prefix.
+\fig{cuttest}{Only the validation step licenses using a candidate as an assumption. Prefix tensors, rounding, formats, input box and constants must match the candidate later checked at the output.}{}
+The exact-prefix harness chooses $u\in A^1$ symbolically and evaluates the selected integer prefix. It asserts $c^-\le d_{\rm int}^\top \hat h(u)\le c^+$. A proved relation can restrict the output query. A timeout or failed validation discards that proposal; the wider output domain remains conservative. In the historical output path cuts can be prepared after an unresolved analytic screen, before the first symbolic rival check. Zero hidden CEGAR refinement rounds were recorded.
+\pg{What the cut ablation measured}
+Holding the model/sample/radius setting fixed, compare the two-neuron block runs with cuts on and off. The 26 matched pairs selected identical Q/I/F vectors and verified the same number of regions. The most useful denominator for cost here is \emph{recorded ESBMC time}, summed across the completed matrix.
+\begin{center}\small\begin{tabular}{@{}lrrr@{}}\toprule
+Obligation family & Calls & Recorded seconds & Time share\\\midrule
+Hidden preimage & 3017 & 15,316.8 & 17.11\%\\
+Output competitor & 767 & 391.5 & 0.44\%\\
+Feasibility sentinel & 777 & 163.6 & 0.18\%\\
+Prefix validation & 308 & 73,648.4 & 82.27\%\\\midrule
+All four families & 4869 & 89,520.3 & 100\%\\\bottomrule\end{tabular}\end{center}
+Of 308 validations, 100 succeeded and 208 timed out. The sentinels deliberately ask a false assertion under the assumptions; their expected failures indicate feasible paths. The percentage 82.3 concerns time in solver invocations, excluding other pipeline work. It is neither the percentage of failed cases nor a measured percentage of device inference time.
+ 
+The median paired pipeline time ratios (on/off) were 1.00 for Iris and Seeds, 4.87 for MNIST 10, 5.79 for MNIST 25 and 7.73 for MNIST $10\times10$. Twenty pairs share a recorded revision; six differ. An empirical conclusion follows: cuts added no verified regions or smaller selected formats here. One plausible explanation is that the boxes were already sufficient for these final candidates. The paired outcomes support sufficiency without cuts; they do not isolate a universal reason for the observed timing.
+\practice{Distinguish two timeouts.}{Discarding an unvalidated cut enlarges the final assumed domain. Discarding an unresolved required rival would leave the network classification theorem incomplete.}
+\src{LADC §5.3; v15 backup 35; frozen \path{query_stages.csv} and \path{paired_cuts.csv}; historical \code{_margin_cut_bounds} and \code{_formally_validate_relational_cut} \cite{records,implementation}.}
+
+\ch{The complete conditional theorem}{Proof dependencies}
+\lead{Start with any admitted integer input. Follow the actual execution through interfaces that cover it. At the end, every rival has already been excluded.}
+\textbf{Fix the instance.} Fix the trained tensors, target, selected formats, first assumed box, layer order and deployed integer transition. Otherwise the word “the” in “the network” can name different objects in different obligations.
+ 
+\textbf{Assume the implementation link.} The generated local kernels agree with the deployment transition on their shared inputs. All signed intermediates are representable, and the verification conditions and finite loop bounds correctly model the required checks. Numerical tests and shared helpers support this link; they leave Python, the generators, ESBMC and its solver in the trusted computing base.
+ 
+\textbf{Require the local evidence.} Every hidden row is covered by a successful block for the same candidate and domain. Each promised enclosure holds, and every reachable post-activation is passed to the actual successor in the right units. Every cut in an output assumption holds on the original encoded prefix. The first box is nonempty and every strict output-rival assertion is discharged on the final assumed domain.
+\begin{equation}\label{eq:theorem}
+ \text{Under these premises:}\quad
+ \forall u\in A^1,\quad \bigwedge_{j\ne t}\hat y_t(u)>\hat y_j(u).
+\end{equation}
+\textbf{Proof.} Equation \eqref{eq:extrema} and monotonicity extend each pair of checked scalar extrema to its full assumed box. Equation \eqref{eq:blocks} joins all rows. Induct using \eqref{eq:chain}. The final actual hidden vector therefore belongs to the output box; prefix verification places it inside every assumed cut. Instantiate \eqref{eq:rival} on this vector for each rival. The conclusion holds for the chosen $u$, hence for every admitted $u$.
+ 
+\textbf{What if a stage fails?} A loose source abstraction or a poor backward proposal may prevent discovery of a feasible candidate. An invalid assumed cut, an unchecked tightened interface or a mismatched kernel would instead undermine sound acceptance. This distinction is why a genuine issue with real-preimage containment need not invalidate the narrower integer theorem. The composed result does not certify an entire physical system.
+\pg{Read the dependencies of the theorem}
+\fig{proof}{Different roles in the proof. Orange guidance selects an instance; gray premises connect artifacts to its execution; blue arguments justify universal steps; green obligations supply instance evidence. The final red row is a separate extension. Labels identify roles independently of color.}{}
+\practice{Pinpoint the gap.}{To change “every $u\in A^1$” into “every $x\in B$,” which row must be discharged? A slower or more powerful solver for the existing output query cannot supply that missing premise.}
+
+\ch{When encoding loses a reachable input}{Encoder coverage}
+\lead{A monotone quantizer correctly encodes the endpoints it receives. It can still receive the wrong endpoint.}
+The transfer rule is short:
+\begin{equation}\label{eq:coverage}
+ q(B)\subseteq A^1\quad\land\quad\eqref{eq:encoded}
+ \quad\Longrightarrow\quad\eqref{eq:real}.
+\end{equation}
+For any $x\in B$, inclusion permits substituting $u=q(x)$ in the integer theorem. Equality of image and box is unnecessary. If even one encoded input is missing, the theorem on $A^1$ says nothing about the classifier at that input.
+\fig{coverage}{A documented boundary diagnostic \cite{audit}. The left axis magnifies offsets of order $10^{-12}$ around the half tie. On the right the cross marks code zero, which was reachable under the stated encoder and absent from the assumed box.}{}
+Take $x_0=0.5$, $\epsilon=0.437500000001$, $F=3$, $Q=6$, $S=8$. The true lower endpoint is about $0.06249999999900002$. Direct multiplication by eight gives just under $0.5$, so nearest-away rounding gives code 0. Converting the endpoint to float32 first makes it exactly $0.0625$. Now the product is exactly $0.5$ and the code is 1. The constructed box was $[1,8]$.
+ 
+In the archived diagnostic, $h=\relu(x)$ and the two source logits are $(2h,\mathrm{float32}(0.1))$. At the lower endpoint the source still has a positive margin, about $0.025$. The selected integer output weights are $(16,0)$ and biases $(0,1)$. At input code zero the compiled toy produces $[0,1]$ and loses the target. Earlier evidence records verification on $[1,8]$ and a failure with witness 0 on $[0,8]$. These are prior diagnostic observations, separate from the 26 main LADC cases.
+\pg{What was reconstructed for MNIST?}
+A raw MNIST pixel lies in $[0,255]$. Normalize by 255, then encode at the candidate's first scale. For the final selected formats, count the coordinates where the encoded low and high endpoints differ. Epsilon alone cannot determine that count because both the center and the format matter.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lYYY@{}}\toprule
+Model / center & Raw radii in order & First $F$ in order & Varying coordinates (of 784)\\\midrule
+10 / 3 & .25, .5, 1, 2, 4 & 8, 7, 8, 7, 7 & 34, 58, 784, 784, 784\\
+$10\times10$ / 3 & .25, .5, 1, 2, 4 & 8, 8, 8, 8, 8 & 34, 784, 784, 784, 784\\
+25 / 3, 2228, 9389 & .25 each & 8, 7, 7 & 34, 19, 109\\\bottomrule\end{tabularx}\end{center}
+The earlier study reconstructed these thirteen boxes from the available test tensors and frozen final Q/F selections \cite{guide}. In quarter-pixel units put $b=\operatorname{clip}(4p\pm4\epsilon,0,1020)$ for pixel $p$. Its exact nonnegative nearest-away endpoint code before logical clipping is $\floor{(2b\,2^F+1020)/2040}$. Every reconstructed exact endpoint agreed with the float32-then-encode endpoint in those cases. At raw radius .25 and 34 varying coordinates, each has two possible codes: the product box has $2^{34}$ points. That count describes encoded variation under the continuous raw model. A uint8-only raw sensor is a different domain.
+
+\textbf{Three conclusions, with different evidence.} The toy demonstrates a counterexample to the general domain construction. No input inside one of the 26 accepted integer boxes has been shown to violate its stated margin. The per-case reconstruction on MNIST provides affirmative endpoint evidence for those assumptions, while the saved campaign did not independently bind a coverage certificate to every harness, input type and deployed preprocessing path.
+ 
+\textbf{How to close the bridge.} Specify the raw input type, clipping, normalization precision, rounding and scale. For a coordinatewise monotone encoder evaluate true endpoints with exact arithmetic or outward numerical error control. Verify their codes are included in the first assumed box and bind the evidence to the exported model and candidate. Coupled preprocessing requires enclosing its joint image. If a missing code forces a larger box, the original integer proof must also cover that enlargement.

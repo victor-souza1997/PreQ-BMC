@@ -1,0 +1,5 @@
+property,calls,statuses,elapsed_seconds,esbmc_time_pct
+output_margin_competitor,767,"{""VERIFIED"": 767}",391.47757432001526,0.4373059594745694
+preimage,3017,"{""VERIFIED"": 3017}",15316.79896832569,17.109862501210205
+relational_cut_validation,308,"{""VERIFIED"": 100, ""TIMEOUT"": 208}",73648.43495170408,82.27010082582068
+vacuity_sentinel,777,"{""SENTINEL_EXPECTED_FAILURE"": 777}",163.5810693240055,0.1827307134945453

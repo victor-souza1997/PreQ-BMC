@@ -1,0 +1,50 @@
+% =====================================================================
+% Chapter 6 -- Study B: Integer-CROWN Certification of a CNN and Execution on Android Automotive
+% Skeleton created 2026-11-17 (Step 1). Headings only: no body text yet.
+% Plan: docs/dissertation_structure.md, Section 3; written in Step 5
+%       of docs/dissertation_edit_plan.md.
+% New or proposed text goes inside \sug{...} so that it prints in blue.
+% Writing style: docs/dissertation_writing_profile.md.
+% Source tags (D-TEX, L-PDF, S-PDF, L-AUD, L-REC, S-EVID, S-PROTO, WT) and
+% conflict IDs (C-xx) are defined in docs/scientific_conflicts.md; claim
+% IDs (SH-, LADC-, SSV-, DIAG-, QUAL-) in docs/evidence_ledger.csv.
+% =====================================================================
+\chapter{Study B: Integer-CROWN Certification of a CNN and Execution on Android Automotive}\label{chap:studyB}
+% Rewritten from the SBESC SSV paper. Formal results and measured deployment results
+% are kept in separate sections (C-05).
+
+\section{From Dense Networks to a CNN}\label{sec:sb_transition}
+% Action: NEW. Constraints: "was not applied", unless the pilot is pinned (C-04). Pending decision D-5.
+
+\section{Network, Global Q7.8 Format, and Byte Input Domain}\label{sec:sb_network}
+% Action: REWRITE. Sources: S-PDF Sec. III-B, IV-A.
+% Constraints: format selected by validation accuracy. Ledger: SSV-010, SSV-011.
+
+\section{Interval Box Facts and Integer CROWN Chains}\label{sec:sb_chains}
+% Action: REWRITE and expand. Sources: S-PDF Sec. III-C; docs/ssv2026/methodology.md.
+% TODO: SOURCE REQUIRED -- the paper has no formal statement of chain-step soundness. Do not invent one.
+
+\section{Harnesses, Dependency Closure, and Margin Closure}\label{sec:sb_closure}
+% Action: REWRITE and expand. Sources: S-PDF Sec. III-C, V-A; WT P1_checker_closure.md.
+% Constraints: trust list of SSV-006.
+
+\section{Protocol}\label{sec:sb_protocol}
+% Action: REWRITE. Sources: S-PDF Sec. IV; S-PROTO.
+% Constraints: n = 100 redrafted to 80; resource-only amendments. Ledger: SSV-017.
+
+\section{Certification Results}\label{sec:sb_results}
+% Action: REWRITE. Sources: S-PDF Table III.
+% Constraints: primary first, rerun second, P2 supplement stated (C-11).
+% Ledger: SSV-001 to SSV-005.
+
+\section{Verification Cost}\label{sec:sb_cost}
+% Action: REWRITE. Sources: S-PDF Table IV.
+% Constraints: summed elapsed time, not CPU-hours. Ledger: SSV-007 to SSV-009.
+
+\section{Deployment Measurements}\label{sec:sb_deployment}
+% Action: REWRITE. Sources: S-PDF Sec. V-C, V-D, Fig. 1.
+% Constraints: measured only; two corpora kept apart (C-05). Ledger: SSV-012 to SSV-015.
+
+\section{Limits of the Study}\label{sec:sb_limits}
+% Action: REWRITE. Sources: S-PDF Sec. VI; S-EVID Sec. 7.
+% Constraints: AAOS is the environment. Ledger: SSV-016.

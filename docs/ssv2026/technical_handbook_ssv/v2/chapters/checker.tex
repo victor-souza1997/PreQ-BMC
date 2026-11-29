@@ -1,0 +1,102 @@
+\ch{SMT and bounded model checking}{Solver semantics}
+\lead{Ask for a way to make an assertion fail. If the complete bounded formula is unsatisfiable, every permitted execution of that harness satisfies the assertion.}
+A harness is a small C program in which some values are fixed constants and others can be nondeterministic. Assume statements restrict admissible values. For bounded transition semantics $T_b$, assumptions $A$, and assertion $G$, the solver query is
+\begin{equation} A\land T_b\land\neg G.\label{eq:smt}\end{equation}
+ESBMC translates C semantics and unwinds loops; Z3 solves the resulting constraints, including bit-vector arithmetic. With sufficient unwinding for every finite loop, UNSAT discharges that obligation. SAT supplies a trace in \emph{this harness}. A trace over independent intermediate boxes need not be reachable from a valid image. Timeout, memory exhaustion and UNKNOWN do not discharge anything.
+\plate{solver}{The mathematical meaning of an outcome depends on all assumptions and on what the C program actually asserts.}
+A deterministic assertion such as $3\cdot4=12$ checks recorded arithmetic; its truth does not quantify over images. A universal arithmetic lemma uses a symbolic integer in a stated range. With impossible assumptions even a false assertion could pass vacuously, so check interval consistency and region non-vacuity. The paper profile uses ESBMC 7.11.0, Z3 and interval analysis/simplification. Sampled checks without those flags probe sensitivity; the flags and solver remain trusted.
+
+\sub{Unwind a loop by hand}
+\begin{lstlisting}[language=C]
+int x = nondet_int(); __ESBMC_assume(0 <= x && x <= 2);
+int s = 0;
+for (int i = 0; i < 2; ++i) s += x;
+__ESBMC_assert(s <= 4, "two terms");
+\end{lstlisting}
+After two iterations $s_1=x$, $s_2=2x$ and the third loop guard is false. The violation $2x>4$ is impossible on the stipulated range. With just one iteration of unwinding, an unwinding assertion would flag a still-enabled guard. This answer is analytical. Z3 was used for the composed campaign and direct full query; Bitwuzla handled direct subnetwork baselines.
+
+\ch{Box-stage endpoint verification}{Box certificates}
+\lead{A linear row reaches its minimum and maximum at known corners. Run the row at those corners, then justify why the rest of the box lies between them.}
+\plate{endpoints}{The two corners are row-specific. The proof uses the sign of each weight and the monotonicity of the scalar operations that follow the sum.}
+For any $L_j\le x_j\le U_j$, a positive weight preserves the inequalities and a negative weight reverses them. Adding them yields Eq.~\eqref{eq:interval}. The deployed row followed by nondecreasing rescale, bias, clamp and ReLU preserves the two extrema, subject to arithmetic headroom. Each convolution row uses only its receptive field. Different rows can reach their extremes at different images, which explains why the resulting box may be conservative.
+
+Block harnesses group up to 24 neurons and check the candidate endpoints with the integer computation. The mathematical endpoint argument extends those concrete row checks to the whole assumed box. Together with encoder and non-vacuity checks they supply the box ledger. A subsequent chain may tighten a specific bound. Keep raw pre-activation, clamped logit and hidden post-ReLU values distinct when using a ledger side.
+
+
+\begin{lstlisting}[language=C]
+// One row, abridged from render_conv_interval_certificate.
+first = (__int128)w * INPUT_LOW[j];
+second = (__int128)w * INPUT_HIGH[j];
+low  += first < second ? first : second;
+high += first < second ? second : first;
+// After all terms: round, add bias, clamp and apply hidden ReLU.
+__ESBMC_assert(low == EXPECTED_LOW[out], "certificate lower endpoint");
+__ESBMC_assert(high == EXPECTED_HIGH[out], "certificate upper endpoint");
+\end{lstlisting}
+The products and expected endpoints above are concrete. Inputs to this block share the preceding layer's assumed box; the two sums are initialized at zero for each row. Stable-ReLU tags additionally require the appropriate sign before ReLU.
+\practice{Paper record}{Each certified test image had 589/589 verified box blocks. For each, 42 preliminary interval-margin checks and 42 associated witness checks failed as abstract obligations and were flagged as optional. The necessary relational margin roots later closed. These failures were recorded even though the campaign found zero concrete solver counterexamples.}
+\input{chapters/testbox}
+\ch{Affine obligations in a real certificate}{Affine identities}
+\lead{Why does the new affine form stay below the old one after rounding? The answer is in three pieces: residual, bias and rounding allowance.}
+Let $r_i=\rh((Wh)_i/256)+b_i$. Multiply by a signed coefficient $a_i$. Using Eq.~\eqref{eq:round}, the worst possible contribution of all rounding errors is at least $-128\sum_i|a_i|$ in numerator units. Put $g=W^\top a=256q+\rho$ with $0\le\rho_j<256$. If $h_j\ge l_j$, then $\rho^\top h\ge\rho^\top l$. A valid lower replacement is
+\begin{equation}
+a^\top r+C\ \ge\ q^\top h+C',\quad
+C'=C+a^\top b+\floor{\frac{\rho^\top l-128\|a\|_1}{256}}.
+\label{eq:affine}\end{equation}
+The floor makes the computed constant conservative. A raw pre-activation is used here; clamp/ReLU is handled when substituting the preceding hidden values. The shared rounding lemma, the validity of the lower sources and correspondence of $W,b$ to the reference C are hypotheses.
+
+\plate{affine}{Validation 3652, upper-bound chain for L2 neuron 3052, step s0. The chunk covers 251 columns; the displayed column is 3456. These are literal values in the generated C.}
+\pg{What the arithmetic harness actually proves}
+\begin{lstlisting}[language=C]
+// Pilot s0, column 3456. Labels abbreviated.
+__int128 g = ((__int128)(-26) * (-65536));
+__ESBMC_assert(g == 1703936, "g");
+__int128 q = floor_div_i128(g, 256);
+__ESBMC_assert(q == 6656, "floor");
+__ESBMC_assert(g - 256*q == 0, "residual");
+\end{lstlisting}
+The bias code of the selected row is 195, so $(-65536)(195)=-12{,}779{,}520$. All residual terms in this step contribute zero. Its rounding allowance equals $128\cdot65536=8{,}388{,}608$. Thus $C'=-12{,}779{,}520-32{,}768=-12{,}812{,}288$.
+\begin{lstlisting}[language=C]
+// Adapted from s0_affine_close.c; the program also checks both dots.
+__int128 computed = (__int128)0 + bias_dot
+    + floor_div_i128(residual_dot - 128*l1, 256);
+__ESBMC_assert(computed == -12812288, "output constant");
+\end{lstlisting}
+The chunk checks identities for exported columns. The close harness recomputes the sums and step constant. Later s1--s4 substitutions and s5 input concretization produce $-1{,}180{,}899$. Chain closure converts this to upper code 18. The saved replay reports four successful C checks (chunk, affine close, concretization, chain close). They demonstrate these obligations on a validation pilot; they do not constitute a fresh classification or a replay of every obligation in the chain.
+
+\practice{Where universality enters}{Eq.~\eqref{eq:affine} applies to every $h$ satisfying the cited lower bounds, because the residuals are nonnegative and Eq.~\eqref{eq:round} holds for all covered accumulators. One constant-product check cannot establish that property without these lemmas or bind its constants to the deployed weights.}
+\input{chapters/testaffine}
+\ch{ReLU, rounding, clamp and breakpoints}{Nonlinear obligations}
+Each ReLU substitution must prove $a h\ge a'r+d$, where $h=\max(0,\sat_{16}(r))$. The historical schema uses five classes. In this table $l,u$ denote appropriate established bounds on the raw $r$. Signs of $a$ explain why the direction is safe.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Class & Sufficient condition and local consequence\\\midrule
+\code{bound_free} & $a>0,\ a'=0,\ d=0$; hidden activation is nonnegative.\\
+\code{nosat_upper} & $a>0,\ a'=a,\ u\le32767$; $h\ge r$, even if $r$ is negative.\\
+\code{lower} & $a<0,\ a'=a$; $h-r\le\max(-l,0)$, so $d=a\max(-l,0)$.\\
+\code{upper} & $a<0,\ a'=0$; $h\le\max(u,0)$, so $d=a\max(u,0)$.\\
+\code{lower_upper} & Both sides are within Q16 and ordered. Choose $d=\min_{r\in[l,u]}(a\relu(r)-a'r)$.\\\bottomrule
+\end{tabularx}\end{center}
+The last gap is linear on each side of zero. Check $l,u$ and zero when included. Outside the clamp range the simple two-piece formula would miss a saturation plateau; that class explicitly requires no clipping on its interval.
+\plate{breakpoints}{Illustrative case $a=-2$, $a'=-1$ on $[-3,3]$. The minimum of $-2h+r$ is $-3$. Multiplying the resulting inequality by $-1$ gives the plotted upper chord for $h$.}
+\pg{One shared lemma and one actual instance}
+\plate{relurecord}{Validation-pilot assertion for coordinate 3502. The archived C names the side condition and quantifies over an integer variable for this exact interval.}
+\begin{lstlisting}[language=C]
+// Normalized spelling of the two-sided pilot assertion, s1.
+__ESBMC_assert(!(z >= -24 && z <= 7) ||
+    relu_gap(-1536, -347, z) >= (__int128)(-8328),
+    "lower_upper breakpoint 3502");
+\end{lstlisting}
+At $r=-24$ the gap is $0-(-347)(-24)=-8328$. At $r=7$ it is $-10752+2429=-8323$. The shared class lemma establishes the function shape in the appropriate domain. The instance separately checks its envelope, coefficient, cited bounds and intercept. The breakpoint assertion states an implication so that an incompatible coordinate cannot make later assertions vacuous. A step closure sums the intercepts.
+
+The shared \code{upper} harness chooses symbolic signed raw and upper values within a bounded envelope, assumes $r\le u$, computes $h=\relu(\sat_{16}(r))$, and asserts $\max(u,0)-h\ge0$. For instance the archived s1 coordinate 3461 has $a=-512$, $a'=0$, $u=0$ and $d=0$. Such a literal instance does not re-prove the symbolic lemma.
+
+The separate rounding lemma widens a nondeterministic signed 64-bit accumulator, calls the deployed RHAZ helper and asserts Eq.~\eqref{eq:round}. Coefficient signs are absorbed by $\|a\|_1$ in the affine step. A bound-free instance, by comparison, need only verify its coefficient, zero intercept and eligibility under the shared lemma. Treating all these checks as either network execution or constant folding would misdescribe the proof.
+\src{Historical checker: render\_relu\_class\_lemmas, render\_rounding\_lemma, \_render\_relu. Archived pilot s1 source and campaign checker use equivalent gap semantics; helper spellings differ.}
+\input{chapters/testrelu}
+\ch{Output margins after saturation}{Output closure}
+\lead{A positive raw gap can disappear at either end of the output format.}
+\plate{clamp}{Examples where raw target exceeds raw rival by one and the clamped logits tie.}
+Let $t$ be the raw target and $v$ the raw rival. The chain proves $t-v\ge1$. If $v\le32766$ or $t\le32767$, the pair cannot tie at the upper rail. If $t\ge-32767$ or $v\ge-32768$, the pair cannot tie at the lower rail. In the interior the clamp is the identity. Since it is monotone everywhere, these three checks imply $\sat_{16}(t)>\sat_{16}(v)$.
+\plate{outclosures}{The raw root and two sets of side facts together close one competitor. The collector must derive the competitor list from the output dimension and correct target.}
+The margin chain reuses a shared representation of target and rival across the same inputs. Subtracting independent intervals still yields a sufficient condition when it succeeds, but allows impossible pairs of extremes when it fails. Missing even one required rival blocks the classification conclusion.
+\input{chapters/testroot}

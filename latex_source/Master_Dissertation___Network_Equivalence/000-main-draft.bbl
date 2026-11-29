@@ -1,0 +1,33 @@
+\begin{thebibliography}{}
+
+\bibitem[Cordeiro et~al., 2025]{cordeiro2025neuralnetworkverificationprogramming}
+Cordeiro, L.~C., Daggitt, M.~L., Girard-Satabin, J., Isac, O., Johnson, T.~T., Katz, G., Komendantskaya, E., Lemesle, A., Manino, E., Sinkarovs, A., and Wu, H. (2025).
+\newblock Neural network verification is a programming language challenge.
+\newblock In {\em Programming Languages and Systems}, volume 15694 of {\em Lecture Notes in Computer Science}, pages 206--235. Springer.
+
+\bibitem[De~Moura and Bj{\o}rner, 2008]{de2008z3}
+De~Moura, L. and Bj{\o}rner, N. (2008).
+\newblock Z3: An efficient smt solver.
+\newblock In {\em Tools and Algorithms for the Construction and Analysis of Systems}, pages 337--340. Springer.
+
+\bibitem[Nighigh et~al., 2020]{nighigh2020bitwuzla}
+Nighigh, M., Niemetz, A., and Biere, A. (2020).
+\newblock Bitwuzla: A satisfiability modulo theories solver for the theory of fixed-size bit-vectors.
+\newblock In {\em Computer Aided Verification}, pages 424--434. Springer.
+
+\bibitem[Singh et~al., 2019]{singhAbstractDomainCertifying2019}
+Singh, G., Gehr, T., P\"{u}schel, M., and Vechev, M. (2019).
+\newblock An abstract domain for certifying neural networks.
+\newblock {\em Proc. ACM Program. Lang.}, 3(POPL).
+
+\bibitem[Team, 2025]{esbmc2025}
+Team, E. (2025).
+\newblock Esbmc: Efficient smt-based bounded model checking.
+\newblock Accessed: 2025-08-06.
+
+\bibitem[Zhang et~al., 2024]{cai2025certified}
+Zhang, Y., Chen, G., Song, F., Sun, J., and Dong, J.~S. (2024).
+\newblock Certified quantization strategy synthesis for neural networks.
+\newblock In {\em Formal Methods - 26th International Symposium, {FM} 2024, Milan, Italy, September 9-13, 2024, Proceedings, Part {I}}, volume 14933 of {\em Lecture Notes in Computer Science}, pages 343--362. Springer.
+
+\end{thebibliography}

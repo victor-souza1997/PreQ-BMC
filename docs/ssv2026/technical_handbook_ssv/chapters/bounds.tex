@@ -1,0 +1,54 @@
+\ch{Interval propagation and lost dependencies}{Interval analysis}
+\lead{A box remembers the extremes of each coordinate. It forgets which extremes can occur together.}
+Start with $x_0\in[1,4]$, $x_1\in[2,5]$ and a row with coefficients $(2,-3)$. The smallest product from the negative weight uses the largest $x_1$. Thus the raw dot product ranges from $2-15=-13$ to $8-6=2$. With signed weights $w^+=\max(w,0)$ and $w^-=\min(w,0)$ the general rule is
+\begin{equation}t_{\min}=(w^+)^\top L+(w^-)^\top U,\quad
+t_{\max}=(w^+)^\top U+(w^-)^\top L.\label{eq:interval}\end{equation}
+Apply the monotone RHAZ, bias addition, clamp and hidden ReLU to both endpoints. With weights $(256,-256)$ and the same input box the accumulator interval is $[-1024,512]$, the rounded interval is $[-4,2]$, and zero bias yields hidden interval $[0,2]$. Each convolution position has its own sparse row; apply the rule at each. Its endpoints are exact over the assumed box. An intermediate box may already include unreachable states.
+
+\plate{correlation}{For $x\in[-1,1]$, $u=x$ and $v=-x$ range independently over the indicated square in interval arithmetic. Their reachable pairs lie on its diagonal; $u+v$ is exactly zero.}
+At $(1,1)$ both variables fit their individual bounds but no single $x$ produces them. An upper bound of two for the sum is safe but too loose to prove that the sum is below one. Substituting both occurrences of $x$ before minimizing retains their cancellation. This is the reason to propagate an expression for a particular margin.
+\ch{Conventional CROWN and ReLU envelopes}{Linear relaxations}
+\lead{If the margin curve is hard to minimize, put a simpler function underneath it and minimize that instead.}
+CROWN means \emph{COnvex Relaxation-based perturbation analysis of Neural Networks} (Zhang et al., 2018). It bounds a chosen output expression by successively substituting conservative activation bounds. An affine lower function retains its inputs as symbols. A numerical interval gives only endpoints. CROWN still needs valid pre-activation intervals to choose envelopes.
+
+Let $h=\max(0,z)$ for $z\in[l,u]$. If $u\le0$, $h=0$ everywhere. If $l\ge0$, $h=z$ everywhere. If $l<0<u$, a single affine equality cannot capture both segments. The secant through $(l,0)$ and $(u,u)$ has slope $(u-0)/(u-l)$, and intercept $-ul/(u-l)$:
+\begin{equation}\alpha z\ \le\ h\ \le\ \frac{u}{u-l}(z-l),\qquad 0\le\alpha\le1.\label{eq:chord}\end{equation}
+For $z\le0$ the left side is nonpositive. For $z\ge0$ it is at most $z$. For the upper line, both endpoints agree with the convex graph; a chord lies above a convex function between its endpoints. Alternatively check the linear gap on each side of zero.
+\plate{regimes}{An entire active or inactive interval admits equality. Across zero, the enclosure permits intermediate points away from the exact graph.}
+\pg{Derive a bound that can survive substitution}
+Take $l=-1$, $u=2$. The run is three and the rise is two. Through $(-1,0)$, the line is $(2/3)(z+1)$. At $z=0$ it gives $2/3$ while ReLU is exactly zero. This gap measures avoidable loss at that point. The line remains valid for every $z$ in this interval.
+\plate{chord}{Left: the two endpoints determine the upper line. Right: any of the three plotted slopes gives a valid lower bound. Subsequent coefficients decide which choice is helpful.}
+A useful way to choose a lower slope is to ask which values of $z$ the final minimization will emphasize. Slope zero is sharp on $z\le0$ and weak at positive $z$; slope one reverses those roles. An individually attractive slope may perform poorly once paths recombine. The exact verifier only needs validity. Tightness affects the probability that the chain can establish a positive margin.
+
+The lecture's sequence goes from a lower curve on the input domain to substitutions through earlier layers. A positive lower minimum is sufficient for the universal property. In solver language this means the \emph{negation} of the property has no model. Searching for one input with a positive margin would answer a much weaker question.
+\src{Zhang et al., NeurIPS 2018; four-page CROWN lecture notes, particularly the linear-bound and backwards-propagation screenshots on pp.~3--4; v9 slides 9--11.}
+\ch{Signed backward substitution}{Backward propagation}
+\lead{Walk backward with a question about one output difference. Walk forward to evaluate the network at one input.}
+For a lower certificate start with the objective $m=z_c-z_k$. For illustration suppose its expression at one stage is $m=3+2h_1-h_2$. If $L_i(z_i)\le h_i\le U_i(z_i)$, then $2h_1\ge2L_1$ while $-h_2\ge-U_2$. The reversal when multiplying by a negative number determines which envelope can be substituted.
+\begin{equation} a^\top h+C\ \ge\ \sum_{a_i\ge0}a_iL_i(z_i)+\sum_{a_i<0}a_iU_i(z_i)+C.\label{eq:sign}\end{equation}
+\plate{substitution}{Illustrative real network with $x\in[0,1]$. Both hidden pre-activations are affine in the same $x$. The resulting lower bound is attained at $x=0$ and $x=1$.}
+Specifically $z_1=x+1$ is active and $z_2=3x-1$ spans $[-1,2]$. Substituting gives $7/3+2(x+1)-(2/3)(3x-1)=5$. At $x=1/3$ the actual margin is $3+2(4/3)=17/3$. This example shows both cancellation and the remaining relaxation slack.
+
+For a dense affine map $z=Wv+b$ the next coefficients are $W^\top a'$ and the next constant adds $(a')^\top b$, where $a'$ already includes the signed activation slopes. Repeat until the only variables left are the original inputs. A good whiteboard check is to annotate every expression with the object it still bounds.
+\pg{Minimize the final form exactly}
+Once $m_k(x')\ge A^\top x'+B$, the minimum of the right side over a box is attained coordinate by coordinate:
+\begin{equation}s=B+\sum_i A_i\begin{cases}L_i&A_i\ge0,\\U_i&A_i<0.\end{cases}\label{eq:corner}\end{equation}
+For an unclipped continuous symmetric region $[x-\varepsilon,x+\varepsilon]$ this equals $A^\top x+B-\varepsilon\|A\|_1$. It follows by choosing each perturbation $\delta_i=-\varepsilon\operatorname{sign}(A_i)$. If the byte domain clips an endpoint, use the actual bounds. The minimizing corner for the affine surrogate need not minimize the real margin.
+
+\plate{margin_cases}{Exact margin (solid), conservative bound (dashed), and zero threshold. Middle: subtracting two makes the approximation too loose, although the true margin stays positive. Right: a concrete input at the right endpoint actually violates the property.}
+A positive lower minimum certifies that rival under the assumed semantics. A nonpositive lower minimum suggests a candidate to investigate. To show a genuine failure one needs an admissible input evaluated through the entire reference C with a tied or losing target. A negative lower value alone gives no such input.
+\ch{Backward substitution through convolution}{Convolutional back-substitution}
+\lead{Transposing the affine map sends contributions from output windows back to the coordinates those windows used. Shared coordinates accumulate contributions.}
+Consider a one-dimensional stride-one filter $(w_0,w_1)$ with bias $b$. The two outputs are $z_0=w_0x_0+w_1x_1+b$ and $z_1=w_0x_1+w_1x_2+b$. Expand a property coordinate-by-coordinate:
+\begin{equation}a_0z_0+a_1z_1=(a_0w_0)x_0+
+(a_0w_1+a_1w_0)x_1+(a_1w_1)x_2+(a_0+a_1)b.\label{eq:conv}\end{equation}
+For $w=(2,-1)$, $a=(2,-3)$, $b=1$, the rows give $(4,-2,0)$ and $(0,-6,3)$. The final expression is $4x_0-8x_1+3x_2-1$. If both property coefficients had been positive, the two contributions to $x_1$ could have partially cancelled. Summing them \emph{before} minimizing over the input preserves that dependence.
+\plate{transpose}{The sparse convolution matrix on the left reuses its two kernel weights. Sum columns on the right to obtain $W^\top a$. This transpose is an operation on coefficients. It does not invert the convolution.}
+In 2D, each output $(p,q,o)$ scatters its signed coefficient through the same indexed and padded receptive field as the forward row. For every valid $(i,j,d)$, add $a_{pqo}K_{ijdo}$ to the coefficient of input $(sp+i-P_h,sq+j-P_w,d)$. Skip padded zeros. Sum contributions from \emph{all} spatial windows and output channels that touch that coordinate. Add each output row's contribution to the bias separately.
+\pg{Which earlier coordinates can influence the bound?}
+\plate{support}{Illustrative stride-one all-ones kernels with full spatial support. A $2\times2$ block of unit output coefficients scatters into $3\times3$ coefficients; another such step yields the $4\times4$ panel. Entries count paths to the same coordinate.}
+A central coefficient of four is four products summed at one coordinate. Neural weights can have either sign, so the sum may shrink or vanish. In a depthwise layer only the corresponding input channel receives a given channel's coefficient. In a dense classifier many channels can receive coefficients immediately. Stride spaces the starting positions; padding clips support at the edges.
+
+The historical finder lowers each affine layer to a sparse row matrix for bounding, while the reference convolution uses its compact kernel and loops. CSR (\emph{compressed sparse row}) stores one row pointer per boundary, plus a column and weight for each nonzero entry. Multiplying the transpose by the current signed coefficient vector implements precisely the scatter-and-add above. The digest of the C source and an ordered row comparison connect these two representations. Expanding support increases product checks, even with fewer spatial outputs deeper in the network.
+\practice{Whiteboard test}{Take the two rows of \Fref{transpose} and set $a=(2,1)$. The middle coefficient becomes $-2+2=0$ and the result is $4x_0-x_2+3b$. A touched column whose sum vanishes still needs justification. Chapter~25 returns to precisely this case.}
+

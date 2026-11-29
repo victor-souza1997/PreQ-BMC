@@ -384,13 +384,13 @@ Every timeout, memory-out, and unknown outcome remains in the denominator of Tab
 
 \subsection{CPU Execution on \AAOS{} (RQ3)}
 
-The two QNN rows in Fig.~\ref{fig:vim3-deployment} use the same Q7.8 arithmetic.
+The two QNN builds measured on the VIM3 use the same Q7.8 arithmetic. The compact \texttt{int16} build classified 7,066 of 7,830 validation images correctly (90.24\%). The 91.35\% reported for the selected Q7.8 reference C comes from the separate held-out test set (11,537 of 12,630 images).
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=\columnwidth]{BKP/figs/vim3_deployment_results_v2.pdf}
+    \includegraphics[width=\columnwidth]{BKP/figs/vim3_deployment_results_v3.pdf}
     
-    \caption{VIM3 deployment: validation accuracy, encoding-plus-inference latency, and one-image process peak RSS for float32 and the two QNN storage variants. [AUTHOR CHECK: replace single-pass figure latencies with the reported three-pass values; confirm the figure path.]}
+    \caption{(a) Accuracy on the same 7,830 validation images. Float32 and both Q7.8 storage variants were measured on the Khadas VIM3. The Q3.4 \texttt{int8} candidate was measured on the host during format selection and fell below the 90\% validation threshold. (b) Median and 95th-percentile encoding-plus-inference latency on the VIM3 over one validation pass. (c) Peak resident memory in a separate VIM3 run repeating one image 1,000 times.}
     \label{fig:vim3-deployment}
 \end{figure}
 

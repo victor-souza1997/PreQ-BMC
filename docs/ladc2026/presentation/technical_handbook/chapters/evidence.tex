@@ -1,0 +1,94 @@
+\ch{Understanding the experimental results}{Experimental results}\label{ch:evidence}
+\lead{Every number in the evaluation answers a narrower question than a headline might suggest. This chapter states each question before its number.}
+
+\sub{The configuration in one paragraph}
+The primary suite fixes the block size at $\beta=2$ output neurons per hidden query, a 300-second limit and a 20 GiB memory limit per ESBMC query, with jobs run serially under ESBMC 7.11.0 on an Intel Core Ultra 7 155H. The recorded commands select Z3 for the 486 MNIST calls and Bitwuzla for the 362 Iris and 36 Seeds calls. The paper names Z3 throughout, so mention the per-dataset choice if asked. The backend affects runtime and reproducibility, not the intended integer semantics. Fractional widths 3 through 40 are tried by the candidate search.
+
+\sub{What 26 cases means}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYrrr@{}}\toprule
+Model & Centers (sample indices) and radii & Centers & Cases & Encoded\\\midrule
+Iris $4\!-\!10\!-\!10\!-\!3$ & samples 0--9, $\varepsilon=0.01$ & 10 & 10 & 10\\
+Seeds $7\!-\!15\!-\!3$ & sample 13, $\varepsilon\in\{0.001,0.005,0.01\}$ & 1 & 3 & 3\\
+MNIST $784\!-\!10\!-\!10$ & sample 3, raw $\varepsilon\in\{0.25,0.5,1,2,4\}$ & 1 & 5 & 5\\
+MNIST $784\!-\!10\!-\!10\!-\!10$ & sample 3, same five radii & 1 & 5 & 5\\
+MNIST $784\!-\!25\!-\!10$ & samples 3, 2228, 9389, raw $\varepsilon=0.25$ & 3 & 3 & 3\\\midrule
+Total & & 16 & 26 & 26\\\bottomrule
+\end{tabularx}\end{center}
+A \emph{center} is a model/sample pair; a \emph{case} adds a radius. Five radii around one image are nested regions of one center, so they are not five independent trials. The primary suite contains three distinct MNIST images. If someone asks ``how many digits?'', answer in this order: three MNIST images, five MNIST model/sample centers, thirteen MNIST cases.
+
+\sub{What passed, and what the status field says}
+For every case the pipeline recorded \code{contract_status = VERIFIED}: every required hidden obligation and every output-rival query completed with UNSAT under the encoded assumptions. Every case also recorded \code{no_saturation_status = SKIPPED} and therefore \code{raw_final_status = PARTIAL_VERIFIED}. The original configuration required a formal no-saturation check for its strongest label; that check was not run. The end-to-end mode, which would check the whole exported execution in one harness, was disabled, so the result comes from the layer contracts and their composition.
+
+The defensible sentence is ``all 26 configured cases have verified encoded contracts''. The sentence ``26 full pipeline passes'' is false under the pipeline's own criterion. Clipping is part of the verified transition, so the margin theorem holds even if clipping occurs; whether clipping ever happens is a separate property that was not established.
+
+\sub{The earlier one-in-ten result}
+An earlier MNIST evaluation reported one region out of ten meeting a stricter deployed-transfer criterion and nine inconclusive. That evaluation used an earlier pipeline revision and a different success definition. The numbers 1/10 and 26/26 count different things; do not present the change as a measured tenfold improvement. Backup slide 37 holds the chronology.
+
+\pg{Formats, accuracy and storage}
+\begin{center}\small
+\begin{tabular}{@{}lrlrrrr@{}}\toprule
+Model & Cases & $Q$ per layer & C acc.\ (\%) & Runtime (s) & Bits & Saving\\\midrule
+Iris & 10 & 7--10 / 11--15 / 6--8 & $89.00\pm3.16$ & 8.1 [7.4, 8.8] & 10.45 & 67.3\%\\
+Seeds & 3 & 7 / 6--7 & $90.48\pm0$ & 3.8 [3.8, 4.0] & 6.90 & 78.4\%\\
+MNIST 10 & 5 & 12--13 / 8 & $89.72\pm0.03$ & 411.3 [390.1, 1899.3] & 12.34 & 61.4\%\\
+MNIST $10\times10$ & 5 & 13 / 13--14 / 8 & $89.90\pm0.01$ & 2763.4 [2755.6, 2764.4] & 12.94 & 59.6\%\\
+MNIST 25 & 3 & 10--13 / 7--8 & $91.31\pm0.36$ & 1174.3 [872.7, 1438.4] & 11.29 & 64.7\%\\\midrule
+MNIST 100 (exploratory) & 1 & 12 / 8 & 97.70 & 3637.7 (single run) & -- & --\\\bottomrule
+\end{tabular}\end{center}
+Accuracy is that of the integer C program on the complete test split (30 Iris, 42 Seeds, 10{,}000 MNIST samples), averaged over the region-specific formats of each row. A row aggregates formats chosen for different regions of the same trained model; it is not a set of retrained replicas. Runtime is the pipeline wall time as median [Q1, Q3], not a confidence interval. Bits per parameter is weighted by parameter count. The saving is
+\[
+\text{saving}=100\Bigl(1-\frac{\sum_l n_l Q_l}{32\sum_l n_l}\Bigr),
+\]
+a \emph{nominal packed} saving relative to float32. The certified C stores every parameter in an \code{int64_t} array, so the generated file is larger than a float32 model. The percentage describes what a packing backend could exploit; no packed binary, flash size, RAM, latency or energy was measured. The exploratory width-100 run is outside the 26-case denominator.
+\fig{cohort}{Pipeline wall time (log scale, median and interquartile interval) and nominal packed saving per model, drawn from the frozen \code{cohort_summary.csv}. The exploratory width-100 run is excluded.}{}
+
+\sub{Python and C agreement}
+The Python fixed-point reference and the compiled C agreed on every integer logit in the tested comparisons. Both use the same Python-side encoder, so the agreement checks the generator and the transition, not the encoder. A different comparison, Keras quantized simulation versus integer deployment, shows mean prediction mismatches of 3.67\% (Iris), 0\% (Seeds) and 0.48\%, 0.44\%, 1.09\% for the three MNIST models in table order. Exact reference/C agreement and some disagreement with another simulator can coexist; they answer different questions.
+
+\pg{How much can a quarter pixel vary?}
+Raw $\varepsilon=0.25$ is $0.25/255\approx0.00098$ after normalization, less than one gray-level step. A sensor that only produces whole gray levels has no neighbor inside that radius. The property is still not empty: the continuous box can cross internal rounding thresholds of the encoder. A read-only reconstruction for the final selected formats counted the coordinates whose two endpoint codes differ.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYYY@{}}\toprule
+Model and center & Raw radii & First-layer $F$ & Varying coordinates of 784\\\midrule
+MNIST 10, sample 3 & 0.25, 0.5, 1, 2, 4 & 8, 7, 8, 7, 7 & 34, 58, 784, 784, 784\\
+MNIST $10\times10$, sample 3 & 0.25, 0.5, 1, 2, 4 & 8, 8, 8, 8, 8 & 34, 784, 784, 784, 784\\
+MNIST 25, samples 3 / 2228 / 9389 & 0.25 & 8, 7, 7 & 34, 19, 109\\\bottomrule
+\end{tabularx}\end{center}
+These counts come from a reconstruction using the local Keras MNIST tensors, the recorded formats, clipping to $[0,255]$, division by 255, float32 endpoints and nearest, ties-away quantization. In exact quarter-pixel arithmetic the endpoint codes agreed with the float32-then-encode codes for all 13 selected MNIST cases. The reconstruction is not a replay of the original harnesses and does not prove that the original runs used these tensors. It also does not establish coverage for future sensor inputs (Chapter 14).
+
+\pg{Block size: what was compared}
+All five rows use MNIST 10, sample 3, raw $\varepsilon=0.25$, and the same final format $Q=(13,8)$.
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Configuration & Limit (s) & Pipeline (s) & Largest hidden query (s) & Hidden RSS (MiB) & ESBMC calls\\\midrule
+Baseline, $\beta=0$ & 1200 & 529.0 & 454.1 & 1089 & 13\\
+Single block, $\beta=10$ & 900 & 447.8 & 378.3 & 1091 & 13\\
+5-neuron blocks & 300 & 209.2 & 68.5 & 610 & 14\\
+2-neuron blocks & 300 & 117.4 & 8.9 & 332 & 17\\
+1-neuron blocks & 300 & 100.8 & 2.6 & 190 & 22\\\bottomrule
+\end{tabular}\end{center}
+The first two rows are earlier baseline experiments run separately, with larger limits and different revisions. Only the last three rows share the 300-second limit, so only $\beta=5,2,1$ form the block-size evaluation. Within it the largest hidden query fell from 68.5\,s to 2.6\,s and sampled memory from 610 to 190 MiB, while calls rose from 14 to 22. Hidden widths 25 and 100 showed the same direction (largest hidden query 2.98/9.99/82.19\,s and 3.94/10.81/109.63\,s for $\beta=1/2/5$). Each point is one run. The ``RSS'' is a sampled resident set of the solver process tree, not device RAM. The evidence supports smaller individual hidden queries in these settings; it does not establish a general speedup.
+
+\sub{Cuts and external tools}
+The cut ablation is in Chapter 12: identical formats and verified counts with and without cuts, 100 of 308 validations succeeded, and validation took 82.3\% of recorded ESBMC time. For the external comparison, four MNIST cases at raw $\varepsilon=0.25$ were run by all three tools:
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+MNIST model / sample & PreQ-BMC contracts verified (s) & Quadapter verified (s) & CEG4N timeout (s)\\\midrule
+10 / 3 & 117.4 & 6.9 & 1209.9\\
+25 / 2228 & 571.1 & 6.9 & 1209.5\\
+25 / 3 & 1174.3 & 6.9 & 1208.8\\
+25 / 9389 & 1702.4 & 8.0 & 1222.3\\\bottomrule
+\end{tabular}\end{center}
+The three tools check different properties: integer C contracts, preimage containment in Quadapter's quantization model, and top-1 equivalence of the float and quantized networks. Budgets and precision searches differ, and identity of the Keras and ONNX tensors was not independently established. The table positions the tools. It does not rank them, and the CEG4N timeouts say nothing about whether the cases are safe.
+
+\pg{The three research questions}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}Yp{.16\linewidth}@{}}\toprule
+Question & What the evidence answers & Slides\\\midrule
+RQ1: what fraction of selected regions is certified? & 26/26 configured cases have verified encoded contracts; all are PARTIAL\_VERIFIED; 16 centers; real-input coverage not established. & 17, 18, 23; backups 33, 37\\
+RQ2: does block-wise verification reduce query time and memory? & Yes, descriptively, for the matched $\beta=5,2,1$ runs at 300 s; the baseline rows are separate experiments. & 19, 20; backups 31, 34\\
+RQ3: what accuracy and storage reduction do the formats give? & Integer-C accuracy 89.00--91.31\% on primary models; nominal packed saving 59.6--78.4\%, not a measured footprint. & 21; backup 33\\\bottomrule
+\end{tabularx}\end{center}
+\practice{Check yourself.}{Why can a 1/10 result and a 26/26 result both be correct? Why is ``78.4\% less memory on the board'' wrong twice?}
+\src{LADC §5, Tables 2--4 and Fig.~2; v15 slides 17--22 and backups 33--37; frozen \code{cohort_summary.csv}, \code{monolithic_controls.csv}, \code{corresponding_baseline_cases.csv} \cite{ladc,slides,records}.}

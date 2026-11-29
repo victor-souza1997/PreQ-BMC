@@ -1,0 +1,8 @@
+group,configuration,neurons,esbmc_time,calls,peak_rss,outcome
+"Direct ESBMC · compact int16 C · validation 3652 · interval property","Whole network, concrete input (Z3)","14,123",600 s,1,2.8 GiB,TIMEOUT
+"Direct ESBMC · compact int16 C · validation 3652 · interval property","L0, 24 outputs, 12 free bytes (Bitwuzla)",24,186 s,1,4.4 GiB,VERIFIED
+"Direct ESBMC · compact int16 C · validation 3652 · interval property","L0, 24 outputs, 18 free bytes (Bitwuzla)",24,270 s,1,4.6 GiB,OUT OF MEMORY
+"Direct ESBMC · compact int16 C · validation 3652 · interval property","L0, 48 outputs, concrete input (Bitwuzla)",48,122 s,1,5.0 GiB,OUT OF MEMORY
+"Composed proof · int64 reference C · test images · robustness (Z3)","Box stage, 06267","14,123","2,002 s",689,–,margins FAILED¹
+"Composed proof · int64 reference C · test images · robustness (Z3)","Chain stage, 06267","14,123","42,541 s (11.8 h)","48,871",4.1 GiB,VERIFIED
+"Composed proof · int64 reference C · test images · robustness (Z3)","Chain stage, 04083","14,123","73,714 s (20.5 h)","50,851",8.4 GiB,VERIFIED

@@ -1,0 +1,135 @@
+\ch{What ESBMC asks an SMT solver}{Bounded model checking}
+\lead{Write down what a bad execution would have to do. A proof can come from showing that no such execution exists.}
+SAT asks whether Boolean choices can satisfy a formula. SMT adds theories whose operations have defined meanings. Bit-vectors model finite-width bit patterns and their operations. Eight ones represent 255 under an unsigned interpretation and $-1$ under a signed interpretation; the comparison to zero changes accordingly. PreQ-BMC expresses fixed-point scaling in integer C. ESBMC models its typed operations, casts and comparisons using bit-vector SMT. The work introduces no new native SMT fixed-point theory \cite{esbmc,ladc}.
+\fig{bmc}{From a C assertion to a search for a violating execution. Symbolic variables denote all values consistent with the path's assumptions. The mathematical formula abbreviates ESBMC's actual verification conditions.}{}
+Suppose \code{x} is a nondeterministically chosen signed integer. Unlike a random sample, it can take any allowed value in the symbolic execution.
+\begin{lstlisting}[language=C]
+int x = nondet_int();
+__ESBMC_assume(0 <= x && x <= 2);
+__ESBMC_assert(x + 1 <= 3, "upper bound");
+\end{lstlisting}
+\fig{vc}{The square markers are the three inputs allowed by the assumption. All three satisfy the displayed assertion. This finite calculation is a hand proof, not an observed solver run.}{}
+Changing the assertion to $x+1<3$ gives the witness $x=2$. Making the assumption inconsistent would also eliminate violating executions, but vacuously: one should check the allowed domain is nonempty.
+\pg{Unwinding and the scope of UNSAT}
+In bounded model checking a loop is expanded up to a bound $k$. Each assignment gets a fresh name; branches guard the assignments that occur on their paths. For a fixed two-element array consider this C loop, assuming the sum fits:
+\begin{lstlisting}[language=C]
+int s = 0;
+for (int i = 0; i < 2; ++i)
+    s += a[i];
+\end{lstlisting}
+\fig{unwind}{The two writes become distinct symbolic values. A check of the exit condition excludes another iteration. A cut-off after one write would miss the second array element.}{}
+Let $A$ encode assumptions, $C_k$ the bounded execution constraints and $G$ the assertion. The conceptual query is
+\begin{equation}\label{eq:vc} A\ \wedge\ C_k\ \wedge\ \neg G. \end{equation}
+A satisfying assignment describes a modeled violating execution. If the solver establishes UNSAT, there is no assignment satisfying all three conjuncts. With adequate unwinding this proves the obligation for the specified finite harness. An unwinding assertion checks that execution cannot continue past the bound. A failure of that check differs from a failed classification assertion. TIMEOUT, UNKNOWN and memory exhaustion leave the query unresolved.
+ 
+In the LADC primary runs ESBMC 7.11.0 used Z3 on MNIST and Bitwuzla on Iris and Seeds. The commands use bit-vector mode and explicit unwind bounds. The installed version's disabling switch for unwinding assertions is absent from the saved commands. The records support the configured finite-loop setup; they do not supply an independently replayed per-loop transcript for every case \cite{records,guide}.
+\practice{What did UNSAT exclude?}{Name the entry point, the property and the starting domain. A symbolic hidden-vector witness can be impossible for any original input; a result on a generated C harness does not certify its compiler or a physical device.}
+
+\ch{Why two hidden endpoints can suffice}{Hidden-layer proof}
+\lead{Two arbitrary test inputs prove very little. Two carefully constructed extrema can enclose every possible output of a fixed affine row.}
+Take $z=3x-2y+1$ with integer $x\in[0,2]$, $y\in[1,3]$. The all-low corner gives $0-2+1=-1$; all-high gives $6-6+1=1$. Yet $(0,3)$ gives $-5$ and $(2,1)$ gives $5$. The sign of each weight determines the coordinate choice independently.
+\fig{extrema}{Left: the circles at the all-low and all-high corners miss both extrema (crosses). Right: parallel level lines of the same affine row reach the opposite mixed corners at the extreme levels.}{}
+Let the input set be the Cartesian product $\prod_k[L_k,U_k]\cap\mathbb Z^d$. For fixed row weights $w_k$ the exact pre-bias sum endpoints are
+\begin{equation}\label{eq:extrema}
+m=\sum_k\min(w_kL_k,w_kU_k),\qquad
+M=\sum_k\max(w_kL_k,w_kU_k).
+\end{equation}
+\textbf{Proof.} Each summand for an allowed input lies between its termwise extrema. Summing gives $m\le\sum_kw_ka_k\le M$. The minimizing input chooses $L_k$ when $w_k\ge0$ and $U_k$ otherwise. All coordinates can be chosen simultaneously because the input set is a box. Reverse the choices to attain the maximum. A zero coefficient permits either endpoint. Each row may need its own two vectors.
+ 
+Exact scalar extrema do not imply that all intermediate scalar values occur, or that the simultaneous output vector can attain every combination of its component extrema. If the true predecessor is a correlated subset of this box, the enclosing row bound is still safe and may be loose.
+\pg{Which part is mathematical, and which is checked?}
+Suppose the integer MAC extrema are $[-11,17]$. Divide by four using nearest, half away: $[-3,4]$. Add a bias code of two: $[-1,6]$. Saturate to signed Q3 $[-4,3]$: $[-1,3]$. Apply ReLU: $[0,3]$. Once the minimum and maximum are identified, each subsequent operation preserves their order.
+\fig{endpoint}{The local C program checks the two endpoint calculations for a concrete instance. The universal argument uses the affine lemma and the monotonicity of each subsequent operation.}{}
+Formally, let $g$ be positive-scale RHAZ, fixed bias addition and saturation in \eqref{eq:kernel}. Since $g$ is nondecreasing, $g(m)\le g(\sum_kw_ka_k)\le g(M)$ for every allowed $a$. If the harness checks $L'\le g(m)$ and $g(M)\le U'$, the clamped pre-activation of every input belongs to $[L',U']$. ReLU is monotone when the post-activation guarantee is formed. In the usual hidden harness the C assertion concerns the clamped \emph{pre}-activation.
+ 
+This proof assumes ordered nonempty coordinate ranges, fixed row coefficients, matching kernel semantics and representable intermediate arithmetic. Signed overflow can destroy monotonicity before the clamp. For the selected primary dimensions, bounding each operand magnitude by $2^{14}$ and fan-in by 784 gives a conservative core MAC prefix bound $784\cdot2^{14}\cdot2^{14}<2^{38}$. This leaves large headroom in a signed 128-bit accumulator for these core layers. A complete generator argument also checks every prefix, bias, shift, negation and rounding offset, any narrowing, and auxiliary cut arithmetic. The estimate covers neither arbitrary formats nor all rejected search candidates.
+\practice{Remove one premise.}{If the helper wrapped a four-bit signed code from 7 to $-8$, would a larger sum still give a larger result? The endpoint proof would need different reasoning.}
+\pg{Read an actual generated hidden harness}
+The archived Iris sample 18 block has four inputs, ten rows, Q10 and both scales 256. It belongs to the historical renderer family; it is separate from the 26-case cohort. For its first row, $w=(43,109,-119,42)$, $b=35$, and the input lower/upper vectors are $(134,21,151,149)$ and $(136,22,153,150)$ \cite{harness}.
+\begin{lstlisting}[language=C]
+// Inside the generated row loop (source lines 159--166)
+const long long w = weights[i][j];
+const long long lo = input_bounds_low[j];
+const long long hi = input_bounds_high[j];
+__ESBMC_assert(lo <= hi, "invalid input interval");
+s_lb = mac_i128(s_lb, w, (w >= 0) ? lo : hi);
+s_ub = mac_i128(s_ub, w, (w >= 0) ? hi : lo);
+\end{lstlisting}
+Row 0 chooses $(134,21,153,149)$ and $(136,22,151,150)$. The MACs are $-3898$ and $-3423$. Dividing by 256 and rounding gives $-15,-13$; adding 35 gives $20,22$. They fit Q10 without clamping. The stored target $[20,22]$ and allowance 2 make the asserted interval $[18,24]$.
+\begin{center}\small\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Source lines & Read the executable effect in order\\\midrule
+1–37 & Set shape, scales and activation kind 0; embed fixed row tensors, assumed lower/upper inputs, target and tolerance.\\
+39–73 & Declare failure trace and assertion hook; widen multiplication, round signed values, construct signed clamp limits.\\
+74–143 & Define pairwise clamps and activation utilities; check scale, width and denominator. Kind 0 leaves these pre-activations intact.\\
+144–156 & Initialize widened extrema per row, load the target, assert it is ordered and read its allowance.\\
+157–167 & Check each input interval and choose opposite sign-aware endpoints in the two MACs, as above.\\
+169–185 & Divide by the incoming scale, add bias, clamp, apply the chosen activation helper, clamp again, expand the target.\\
+186–243 & If either side violates its limit, record and recompute that corner so a local witness is available in the trace.\\
+245–256 & Assert both endpoint inequalities for each row. The entry point invokes this deterministic checker.\\\bottomrule\end{tabularx}\end{center}
+With tightening enabled, the historical template emits a second containment assertion for a proposed enclosure. The extra assertion belongs to the next chapter's proof. This archived file illustrates the MAC and the first check; it cannot stand in for every final cohort harness.
+
+\ch{Compose layer contracts}{Layer contracts}
+\lead{A layer may rely on an assumption only if an actual execution arriving from its predecessor satisfies it.}
+A contract has two ends. The first is an assumed integer box $A^\ell$ for the incoming activation. The second, $G_{\rm pre}^\ell$, encloses the clamped pre-activation for every input in that box. ReLU maps it to a possible post-activation range. The next layer consumes post-activations, so it must use the right interface and the same integer scale.
+\fig{contracts}{A layer changes the mathematical object at its interface. The right panel compares possible successor assumptions with reachable hull $[0,5]$: the larger assumption is safe but may weaken the next proof; the narrow red one excludes a reachable value.}{}
+Suppose $G_{\rm pre}=[-3,8]$. Ordinary ReLU propagation gives $[0,8]$. In the tightened path the C endpoint harness also checks a proposed enclosure $E=[-1,5]$. Because both statements concern the same clamped pre-activation under the same candidate, its actual value belongs to the intersection. Thus
+\begin{equation}\label{eq:chain}
+H^\ell=\relu(G_{\rm pre}^\ell\cap E^\ell)
+       \subseteq A^{\ell+1}.
+\end{equation}
+\fig{tighten}{The reachable value obeys the original contract and the second checked enclosure. Their intersection is $[-1,5]$; taking ReLU yields the tightened $[0,5]$. The ordinary $[0,8]$ remains a valid looser promise.}{}
+\pg{Prove the handoff by induction}
+\fig{induction}{Follow one arbitrary original integer input across the interfaces. Each local universal claim can be instantiated on the state that this execution actually reaches. The last step needs the output margin.}{}
+\textbf{Base.} Choose any $u\in A^1$. It satisfies the first assumption by construction. \textbf{Step.} Assume the actual prefix state arriving at layer $\ell$ is in $A^\ell$. Every checked row bound then applies to that state. Its clamped pre-activation lies in both enclosures; its activation lies in $H^\ell$. By \eqref{eq:chain} this activation is an allowed input to the next layer. Repeat through the last hidden layer. \textbf{Finish.} If every rival margin holds on the final assumed domain, it holds for that reachable execution. The starting input was arbitrary.
+
+Python implements the handoff. The essential coordinatewise calculation, abridged below, applies monotone ReLU and intersects the two post-activation bounds after accounting for the logical clamp:
+\begin{lstlisting}[language=Python]
+lo = maximum(relu(contract_low),  relu(enclosure_low))
+hi = minimum(relu(contract_high), relu(enclosure_high))
+if any(lo > hi):
+    reject_candidate()
+store_bounds(lo, hi, fractional_bits)
+\end{lstlisting}
+The historical code stores ordered integer endpoints and their fractional width; it refuses a missing or differently scaled verified predecessor on the tightened path. A recorded inclusion can compare a box to the box just assigned from it. The substantive evidence is the pair of checked row enclosures and the identity of the box actually read by the successor. A log flag alone cannot establish that identity.
+
+\practice{Four ways to break the step.}{A missing row leaves an activation unbounded. Reusing bounds at a different scale changes their meaning. An unchecked smaller enclosure can delete a reachable state. An empty input domain makes a universal implication vacuous. The symbolic feasibility sentinels probe nonemptiness; they cannot prove original-input coverage.}
+\src{Implementation: \code{_record_hidden_chaining_check}, \code{_layer_input_bounds_int} and \code{_store_verified_activation_bounds}; LADC Eqs. 6–8 and v15 slide 14 \cite{implementation,ladc,slides}.}
+
+\ch{Split the proof by output row}{Block-wise verification}
+\lead{A ten-row layer makes ten promises. How many of those promises should one solver invocation carry?}
+\fig{blocks}{Every line covers the same ten output rows. $\beta=0$ uses the whole-layer route; $\beta=10$ uses one block via the block route. Positive $\beta$ is the largest number of rows in a group.}{}
+No input coordinates disappear. If the predecessor has 784 activations, a one-row block still receives their entire assumed box. All blocks use the same candidate format $\zeta=(I,F)$ and the same fixed parameter tensor. Each output row depends on that incoming vector and its own weights, with no dependence on neighboring outputs within a dense layer.
+ 
+Write $G_i(a;\zeta)$ for the guarantee of row $i$ and partition all indices into $B_1,\ldots,B_K$. The useful equivalence is
+\begin{equation}\label{eq:blocks}
+\forall a\in A:\bigwedge_{i=1}^{m}G_i(a;\zeta)
+\quad\Longleftrightarrow\quad
+\bigwedge_{r=1}^{K}\ \forall a\in A:\bigwedge_{i\in B_r}G_i(a;\zeta).
+\end{equation}
+For the forward direction retain the relevant conjuncts. For the reverse, fix one arbitrary $a\in A$. Each group supplies its claims for that very $a$; collecting all groups supplies every row. A short final group is required if $\beta$ does not divide the width. One cannot take one block from a low-precision candidate and another from a high-precision candidate without changing the theorem.
+\practice{Check the denominator.}{For ten neurons, $\beta=2$ gives five hidden groups. The total call count in the results also includes output queries, optional cuts and other stages.}
+\pg{Read the matched controls before comparing budgets}
+\fig{cost}{MNIST 10, sample 3, raw radius 0.25. All three points per panel used 300 s per query. Values come from the frozen block-cost CSV, at the precision shown. The two different-budget controls are reported separately below.}{}
+\begin{center}\small\begin{tabular}{@{}lrrrrr@{}}\toprule
+Mode & Limit (s) & Wall (s) & Max hidden (s) & Hidden RSS (MiB) & Calls\\\midrule
+Whole layer, $\beta=0$ &1200&529.0&454.1&1089&13\\
+One block, $\beta=10$ &900&447.8&378.3&1091&13\\\bottomrule\end{tabular}\end{center}
+Read each metric in its own units. From $\beta=5$ to 1, max hidden-query time fell from 68.5 to 2.6 s, while all ESBMC calls rose from 14 to 22. The matched pipeline wall times were 209.2 and 100.8 s. Sampled process-tree RSS describes solver memory, distinct from embedded-device RAM. Both full-width controls completed under different per-query limits in separate campaigns. Dividing either baseline wall time by the small-block wall time would mix configurations.
+
+At widths 25 and 100 the same direction appeared in the reported maximum hidden-query costs (one run per point). Smaller formulas can make bit-vector reasoning cheaper, while repeated translation, startup, output checks and cut validation still cost time. No general speedup or complexity-class change follows from splitting a conjunction.
+\src{LADC Table 4 and Fig. 2; v15 slides 19, 20 and 34; frozen \code{figure_block_cost.csv} \cite{ladc,records}.}
+
+\ch{Check the winner on a shared vector}{Output margins}
+\lead{All hidden values can fit their contracts while the target loses. The final property compares actual logits.}
+\fig{margins}{Both panels describe $y_t=h+1$ and $y_j=h$, $h\in[0,3]$. The separate ranges overlap. At any common $h$, the vertical distance between the two scores is exactly one.}{}
+The interval lower bound for the target is 1, whereas the upper bound for the rival is 3. That comparison combines $h=0$ with $h=3$. A sufficient independent-interval test can therefore fail on a perfectly safe classifier. The historical tightened configuration disables analytic-only margin discharge and issues an explicit symbolic rival query.
+ 
+Let $C_{\rm cuts}$ be the conjunction of prefix-validated relations. For each $j\ne t$, assume a single symbolic hidden vector $a\in A^L\cap C_{\rm cuts}$, evaluate both integer rows on $a$, then assert
+\begin{equation}\label{eq:rival}
+ \Psi_j:\quad\forall a\in A^L\cap C_{\rm cuts},\quad
+ \hat y_t(a)>\hat y_j(a).
+\end{equation}
+For four classes and target 2, the last step is $\Psi_0\land\Psi_1\land\Psi_3$. All comparisons must succeed. Logits at a shared scale require at least one code of advantage; equality fails even if a library would break the tie in favor of $t$. The direct comparison also avoids subtracting in a narrow signed type.
+ 
+Here the hidden vector really is symbolic. The deterministic extremal checks were made in earlier layers. SAT falsifies this particular abstract obligation, but an allowed hidden vector might never be produced by an original input. Before calling it a network counterexample, identify an allowed original input that reaches a violation and replay the same candidate. A timeout supplies no witness.
+\practice{Predict the next chapter.}{If $h_1$ and $h_2$ are always equal, can a box containing each one's range express that equality? What must be proved before adding the missing relation as an assumption?}

@@ -1,0 +1,503 @@
+% =====================================================================
+% Chapter 4 -- Deployment-Aware Verification Framework
+% First draft written 2026-11-17 (Step 3 of docs/dissertation_edit_plan.md).
+% All body text is new and therefore inside sugblock (blue); headings are
+% black. Writing style: docs/dissertation_writing_profile.md.
+% Source tags (D-TEX, L-PDF, S-PDF, L-AUD, L-REC, S-EVID, S-PROTO, WT) and
+% conflict IDs (C-xx) are defined in docs/scientific_conflicts.md; claim
+% IDs (SH-, LADC-, SSV-) in docs/evidence_ledger.csv.
+%
+% This chapter states no experimental result. Counts, times and rates
+% belong to Chapters 5 to 7.
+% =====================================================================
+\chapter{Deployment-Aware Verification Framework}\label{chap:framework}
+
+\begin{sugblock}
+In this chapter, we present the formal framework shared by the two studies of this dissertation, including the verified object, the robustness property and its input domains, the fixed-point execution semantics, the proof obligations, and the trust boundary. Both studies ask the same question: does a generated fixed-point C program classify every input of a declared region as the target class? However, they answer it with different candidate-generation methods and with different certificates. Thus, we first state what is common and then describe the two specializations, without merging them into a single algorithm. Figure~\ref{fig:fw_overview} summarizes this organization.
+
+\begin{figure}[!ht]
+    \centering
+    \color{blue}
+    \input{figuras/4-framework/overview}
+    \caption{Overview of the framework. The two studies generate candidates in different ways and share the verified object, the discharge of local obligations with ESBMC, and the need for a composition step.}
+    \label{fig:fw_overview}
+\end{figure}
+
+The framework follows one principle, which we use throughout the dissertation. Analyses that are fast but not bit-precise only \textit{propose} facts, whereas every fact that supports a result is \textit{discharged} on the fixed-point arithmetic of the generated program. Chapter~\ref{chap:studyA} instantiates the framework for the synthesis of per-layer formats in small dense networks, and Chapter~\ref{chap:studyB} instantiates it for the certification of a convolutional network with one fixed format.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Verified Object and Deployment Identity}\label{sec:fw_object}
+% Sources: S-PDF Sec. III-A, III-B; L-PDF Sec. 1, 4.4; L-AUD Sec. 3.4, 8;
+% c_qnn_generator.py at 59042988 (qnn_forward_fixed takes int64_t inputs).
+% Ledger: LADC-015, SSV-006, SSV-014, SSV-015. Conflicts: C-03, C-05.
+% The qualification text stated arithmetic correspondence as a lemma
+% (3-metodologia.tex L726-736); it is restated here as a premise (C-05).
+
+\begin{sugblock}
+Most verification methods for neural networks reason about a mathematical model of the network. In this dissertation, the verified object is a program: the fixed-point C implementation generated for a trained network. This choice follows from the ``implementation gap''~\cite{cordeiro2025neuralnetworkverificationprogramming}. A property proved for a real-valued model, or for an idealized quantized model, does not automatically hold for the program that runs on the device, because rounding, rescaling, saturation, and the order of the operations change the computed values.
+
+We distinguish four artifacts, which are shown in Figure~\ref{fig:fw_boundary} together with the links between them:
+\begin{itemize}
+    \item \textbf{Source network:} the trained floating-point network $\mathcal{N}$. It guides the generation of candidates. However, no result of this dissertation states that it is equivalent to the deployed network.
+    \item \textbf{Generated C program:} the integer parameters, the fixed-point formats, and the C code that implements the semantics of Section~\ref{sec:fw_semantics}. We denote the function that it computes by $\widehat{\mathcal{N}}$. This is the verified object.
+    \item \textbf{C harnesses:} small C programs that state one local proof obligation each and are checked by ESBMC~\cite{esbmc2025}.
+    \item \textbf{Compiled binary:} the executable that a C compiler produces for the host or for the target board. It is executed and measured, but it is not verified.
+\end{itemize}
+
+\begin{figure}[!ht]
+    \centering
+    \color{blue}
+    \input{figuras/4-framework/proof-boundary}
+    \caption{Artifacts of the framework and what establishes each link. Only the step from a harness to a verified obligation is checked by ESBMC. The remaining links are trusted, assumed, or measured, as detailed in Section~\ref{sec:fw_trust}.}
+    \label{fig:fw_boundary}
+\end{figure}
+
+The property that we verify covers the input encoding, the fixed-point layers with their rescaling, saturation, and activation, and the comparison of the output logits. Data acquisition, any processing before the declared input domain, the compiler, the operating system, and the hardware are outside this boundary.
+
+A result about harnesses is only useful if the harnesses and the generated program compute the same arithmetic. We call this requirement \textit{deployment identity}, and the two studies support it in different ways:
+\begin{itemize}
+    \item \textbf{Study A:} the harnesses and the exported C backend embed the same generated arithmetic helpers, i.e., the 128-bit multiply-accumulate, the rounding division, and the signed clamp. The code around these helpers, such as the loops over layers, the array indexing, and the placement of the bias, is produced by separate generators. In addition, the exported program receives integer inputs, since the input encoder runs in Python before the program is called.
+    \item \textbf{Study B:} the certified C file is identified by its SHA-256 hash, and the same file is compiled for the board. A Python step binds the layers of the certificate to the parameter arrays and to the geometry of that file, and ESBMC corroborates this binding on sampled rows only. The byte encoder is part of the C file.
+\end{itemize}
+
+Consequently, deployment identity is a premise of every region-level result, and not a theorem. We therefore list it in the trust boundary of Section~\ref{sec:fw_trust}, together with the evidence that supports it in each study.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Property and Input Domains}\label{sec:fw_property}
+% Sources: 3-metodologia.tex L470-500; L-PDF Sec. 2.3, Eq. (4);
+% S-PDF Eq. (1)-(2), Sec. III-A, IV-A; L-AUD Sec. 3.1, 3.5;
+% src/utils/fixed_point.py at 59042988 (quantize_interval_int_bounds).
+% Ledger: SH-001, SH-006, LADC-004. Conflict: C-06.
+% The old property (eq:property) used argmax = t; it is restated with a
+% strict inequality. The old Lemma "Input coverage" used floor/ceil
+% endpoints intersected with the signed range; the campaign code quantizes
+% both endpoints with the deployed quantizer, so the lemma below is stated
+% for the monotone quantizer and covers both constructions.
+
+\begin{sugblock}
+Let $X$ be the declared input domain, i.e., the set of inputs that are valid for the application, and let $q : X \rightarrow \mathbb{Z}^{n_0}$ be the input encoder, which maps a valid input to the integer vector consumed by the first layer. Given a nominal input $\mathbf{x}_0 \in X$ and a radius $\varepsilon \geq 0$, the input region is the $\ell_\infty$ ball clipped to the domain:
+\begin{equation}\label{eq:fw_region}
+    B_\varepsilon(\mathbf{x}_0) = \{\mathbf{x} \in X : \lVert \mathbf{x} - \mathbf{x}_0 \rVert_\infty \leq \varepsilon\}.
+\end{equation}
+
+\begin{definition}[Local robustness of the deployed program]\label{def:fw_robustness}
+Let $t$ be a target class. The deployed network $\widehat{\mathcal{N}}$ is locally robust at $(\mathbf{x}_0, \varepsilon, t)$ if
+\begin{equation}\label{eq:fw_property}
+    \forall \mathbf{x} \in B_\varepsilon(\mathbf{x}_0), \; \forall j \neq t : \quad
+    \widehat{\mathcal{N}}(q(\mathbf{x}))_t > \widehat{\mathcal{N}}(q(\mathbf{x}))_j ,
+\end{equation}
+where $\widehat{\mathcal{N}}(q(\mathbf{x}))_k$ denotes the $k$-th integer output logit of the program.
+\end{definition}
+
+The inequality in Equation~\ref{eq:fw_property} is strict; thus, a tie between the target and a competitor violates the property. The property is also local. It states nothing about inputs outside the region, and a region for which no proof is found is not shown to be non-robust.
+
+Both studies verify Definition~\ref{def:fw_robustness}. However, they instantiate $X$, $\varepsilon$, and $q$ differently, as summarized in Table~\ref{tab:fw_domains}.
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Input domains of the two studies.}
+    \label{tab:fw_domains}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{2.9cm}>{\RaggedRight\arraybackslash}p{6.0cm}>{\RaggedRight\arraybackslash}p{6.0cm}@{}}
+        \toprule
+        & \textbf{Study A (dense networks)} & \textbf{Study B (CNN)} \\
+        \midrule
+        Declared domain $X$ & A box of real feature values, $\prod_i [\ell_i, u_i]$ & The valid byte images of $32 \times 32$ RGB pixels, i.e., $\{0, \dots, 255\}^{3072}$ \\
+        Radius $\varepsilon$ & A real number, in the units of the input features & An integer number of raw byte levels \\
+        Region $B_\varepsilon(\mathbf{x}_0)$ & A continuum of real vectors & A finite set of byte images \\
+        Encoder $q$ & Saturating quantizer at the input scale, executed in Python before the C program & Byte encoder implemented in the deployed C file \\
+        Domain of the obligations & An integer box $\mathcal{A}^{[1]}$ that must contain $q(B_\varepsilon(\mathbf{x}_0))$ & The encoded image of the byte box \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+In Study A, the region is a continuum, whereas the harnesses quantify over integer vectors. The link between the two is the monotonicity of the scalar quantizer. For a format with width $Q$ and scale $S$ (Definition~\ref{def:fw_format}), this quantizer is defined as:
+\begin{equation}\label{eq:fw_quantizer}
+    q_\zeta(v) = \operatorname{sat}_Q\bigl(\operatorname{RHAZ}(v \cdot S)\bigr), \qquad v \in \mathbb{R},
+\end{equation}
+where $\operatorname{RHAZ}$ rounds to the nearest integer with ties away from zero and $\operatorname{sat}_Q$ saturates to the signed range of width $Q$; both operators are defined in Section~\ref{sec:fw_semantics}.
+
+\begin{lemma}[Encoded interval]\label{lem:fw_encoded_interval}
+For every real interval $[\ell, u]$ and every $v \in [\ell, u]$, we have $q_\zeta(\ell) \leq q_\zeta(v) \leq q_\zeta(u)$. Consequently, every integer interval that contains $[q_\zeta(\ell), q_\zeta(u)]$ contains $q_\zeta(v)$ for all $v \in [\ell, u]$.
+\end{lemma}
+\begin{proof}
+Multiplication by $S > 0$, $\operatorname{RHAZ}$, and $\operatorname{sat}_Q$ are nondecreasing functions; thus, their composition $q_\zeta$ is nondecreasing.
+\end{proof}
+
+Applied to each coordinate, Lemma~\ref{lem:fw_encoded_interval} gives an integer box that contains the image of a real box under the encoder. It is important to state what the lemma does not give. The lemma holds for the endpoints $\ell$ and $u$ that are passed to the quantizer. It does not establish that these endpoints enclose the requested region $B_\varepsilon(\mathbf{x}_0)$, since this depends on how the preprocessing computes them, e.g., on the floating-point type that it uses. We therefore keep the condition
+\begin{equation}\label{eq:fw_coverage}
+    q\bigl(B_\varepsilon(\mathbf{x}_0)\bigr) \subseteq \mathcal{A}^{[1]}
+\end{equation}
+as an explicit premise, which we call \textit{input coverage}. Here, $\mathcal{A}^{[1]}$ is the set of integer vectors over which the first-layer obligations quantify.
+
+The status of this premise differs between the studies. In Study A, the endpoints are computed by Python preprocessing, and Equation~\ref{eq:fw_coverage} was not audited independently for the reported regions. Thus, the results of Study A are stated for the encoded integer box, as discussed in Chapter~\ref{chap:studyA}. In Study B, the region is finite and its encoding is checked by an ESBMC harness, whereas the correspondence between this harness and the intended image and radius remains trusted (Section~\ref{sec:fw_trust}). As a result, the two studies make statements over domains of a different nature, and we never pool their results.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Fixed-Point Execution Semantics}\label{sec:fw_semantics}
+% Sources: 3-metodologia.tex L428-468; L-PDF Sec. 2.2, Eq. (3), (5);
+% S-PDF Sec. III-B; L-AUD Sec. 3.1, 3.2, 3.4, 7; arith_kernel.py and
+% esbmc.py (build_command) at 59042988.
+% Ledger: SH-002, SH-005, LADC-018. Conflicts: C-07, C-08.
+% Fixes: Q = F + I in the old text becomes Q = 1 + I + F; the Q7.8 upper
+% end is 128 - 1/256, not 128; LADC Eq. (3) defined sat through RHAZ.
+%
+% TODO: SOURCE REQUIRED (blocker B-2) -- the old text says that the SMT
+% theory of fixed-point arithmetic of Baranowski et al. is used. Evidence
+% found at revision 59042988: ESBMC is called with --bv and --z3 or
+% --bitwuzla on C programs over int64_t and __int128, with no option that
+% selects a fixed-point theory. The text below describes that. The author
+% must confirm before the claim is removed from the other chapters.
+
+\begin{sugblock}
+We now define the arithmetic that the generated program executes. All quantities in this section are integers, and each of them carries an implicit scale.
+
+\begin{definition}[Signed fixed-point format]\label{def:fw_format}
+A signed fixed-point format is a pair $\zeta = \langle I, F \rangle$, where $I \geq 0$ is the number of integer bits and $F \geq 0$ is the number of fractional bits. Its total width, which includes the sign bit, and its scale are
+\begin{equation}\label{eq:fw_width}
+    Q = 1 + I + F, \qquad S = 2^{F}.
+\end{equation}
+An integer $n$ in the format represents the real value $n / S$, and the representable integers are those in $[-2^{Q-1},\, 2^{Q-1} - 1]$.
+\end{definition}
+
+For example, the format $\langle 7, 8 \rangle$, also written Q7.8, has $Q = 16$ and $S = 256$. It represents the multiples of $1/256$ from $-128$ to $128 - 1/256$. Each affine layer $l$ has its own format $\zeta^{[l]} = \fmt{l}$, with width $Q^{[l]}$ and scale $S^{[l]}$, and $\zeta^{[0]}$ denotes the format of the encoded input.
+
+Two operators define rounding and saturation:
+\begin{equation}\label{eq:fw_operators}
+    \operatorname{RHAZ}(r) = \operatorname{sgn}(r) \left\lfloor |r| + \tfrac{1}{2} \right\rfloor,
+    \qquad
+    \operatorname{sat}_Q(v) = \min\bigl(2^{Q-1} - 1,\, \max(-2^{Q-1},\, v)\bigr),
+\end{equation}
+where $\operatorname{RHAZ}$ rounds a real number $r$ to the nearest integer with ties away from zero, and $\operatorname{sat}_Q$ saturates an integer $v$ to the signed range of width $Q$.
+
+\begin{definition}[Deployed layer and network]\label{def:fw_layer}
+Let the network have $L$ affine layers with integer weights $\widehat{\mathbf{W}}^{[l]} \in \mathbb{Z}^{n_l \times n_{l-1}}$ and integer biases $\widehat{\mathbf{b}}^{[l]} \in \mathbb{Z}^{n_l}$, both at scale $S^{[l]}$. For an integer input vector $\widehat{\mathbf{a}} \in \mathbb{Z}^{n_{l-1}}$ at scale $S^{[l-1]}$, the clamped pre-activation of neuron $i$ in layer $l$ is
+\begin{equation}\label{eq:fw_affine}
+    \widehat{z}^{[l]}_i(\widehat{\mathbf{a}}) =
+    \operatorname{sat}_{Q^{[l]}}\!\left(
+        \operatorname{RHAZ}\!\left( \frac{\sum_{j} \widehat{W}^{[l]}_{ij}\, \widehat{a}_j}{S^{[l-1]}} \right)
+        + \widehat{b}^{[l]}_i
+    \right),
+\end{equation}
+and the output of the layer is
+\begin{equation}\label{eq:fw_activation}
+    \widehat{f}^{[l]}(\widehat{\mathbf{a}})_i =
+    \begin{cases}
+        \max\bigl(0,\, \widehat{z}^{[l]}_i(\widehat{\mathbf{a}})\bigr) & \text{if } l < L, \\[2pt]
+        \widehat{z}^{[L]}_i(\widehat{\mathbf{a}}) & \text{if } l = L.
+    \end{cases}
+\end{equation}
+The deployed network is the composition $\widehat{\mathcal{N}} = \widehat{f}^{[L]} \circ \dots \circ \widehat{f}^{[1]}$, and its outputs $\widehat{\mathbf{y}} = \widehat{\mathcal{N}}(q(\mathbf{x}))$ are the integer logits.
+\end{definition}
+
+Equation~\ref{eq:fw_affine} fixes the order of the operations: (i) the products are accumulated as integers; (ii) the sum is rescaled by the scale of the layer input with $\operatorname{RHAZ}$ rounding; (iii) the quantized bias is added; (iv) the result is saturated to the width of the layer; and (v) the ReLU is applied, in hidden layers only. The rescaling uses the scale of the predecessor. The weights are stored at scale $S^{[l]}$ and the input at scale $S^{[l-1]}$; thus, the accumulated sum carries the scale $S^{[l]} S^{[l-1]}$, and the division by $S^{[l-1]}$ restores the scale of the bias. This order is part of the semantics, since a different order, e.g., adding the bias before the rescaling, defines a different program.
+
+Four remarks complete the definition:
+\begin{itemize}
+    \item \textbf{Saturation is modeled:} the clamp in Equation~\ref{eq:fw_affine} is executed by the program and is included in every obligation. Consequently, Definition~\ref{def:fw_robustness} does not require that saturation never occurs. The absence of saturation is a different and stronger property.
+    \item \textbf{Accumulators:} Definition~\ref{def:fw_layer} is stated over unbounded integers. The generated code accumulates the products in a signed 128-bit integer, and the verified files store parameters and activations in 64-bit integers. The code and the definition coincide provided that every intermediate value fits its container. In both studies, this condition is established by an exact-integer static bound computed in Python, and not by an overflow proof of ESBMC.
+    \item \textbf{Integer parameters:} the semantics takes the integer parameters as part of the program. How they are obtained from the trained network is specific to each study and is not part of the property, since Definition~\ref{def:fw_robustness} refers only to $\widehat{\mathcal{N}}$.
+    \item \textbf{Formats:} in Study A, the formats $\zeta^{[l]}$ are the unknowns of a synthesis problem and may differ between layers. In Study B, the input and all layers share the format $\langle 7, 8 \rangle$, and convolutional layers are affine layers in the sense of Equation~\ref{eq:fw_affine}.
+\end{itemize}
+
+We reason about this semantics as the integer arithmetic of C programs. ESBMC translates each harness into a formula over bit-vectors, which is decided by an SMT solver, i.e., Z3~\cite{de2008z3} or Bitwuzla~\cite{nighigh2020bitwuzla}. In this sense, the verification is bit-precise with respect to the C program and not with respect to a real-valued abstraction of it.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Candidate Generation and Formal Discharge}\label{sec:fw_candidates}
+% Sources: L-PDF Sec. 4.2, 4.4 (Eq. 12), 4.9; S-PDF Sec. II-C, III-C,
+% Table II; L-AUD Sec. 2 (F4), 3.2, 3.4, 6; docs/claude_gpt_chat.md
+% Turn 2 Sec. 7 and Turn 4 Sec. 4; src/verification/interval_lemmas.py.
+% Ledger: SH-003, LADC-017. Conflict: C-03.
+% TODO (Step 2, bibliography): CROWN (Zhang et al., NeurIPS 2018; ref. [15]
+% of S-PDF) has no entry in referencias.bib yet, so it is not cited below.
+
+\begin{sugblock}
+The framework separates two roles, which are also the two groups of boxes in Figure~\ref{fig:fw_overview}.
+
+\textbf{Candidate generation.} An analysis proposes facts about the deployed network on the region, such as an interval for a neuron, a contract for a layer, or a linear bound that relates a neuron to earlier layers. In Study A, DeepPoly~\cite{singhAbstractDomainCertifying2019} computes forward bounds on the source network, and a MILP formulation in the style of Quadapter~\cite{cai2025certified} computes backward preimages, from which candidate formats and layer contracts are derived. In Study B, interval propagation and an exact-integer adaptation of CROWN back-substitution propose interval facts and chains of linear bounds for the integer network. These analyses run in Python and are not trusted.
+
+\textbf{Formal discharge.} Each proposed fact that a result depends on is translated into a C harness and checked by ESBMC. A harness has three parts: an assumption on its inputs, a computation written with the arithmetic of the deployed program, and an assertion. ESBMC unwinds all loops, which are statically bounded, and decides whether the formula
+\begin{equation}\label{eq:fw_query}
+    \mathit{Assum}(\widehat{\mathbf{a}}) \wedge \neg\, \mathit{Guar}(\widehat{\mathbf{a}})
+\end{equation}
+is satisfiable, where $\mathit{Assum}$ is the assumption and $\mathit{Guar}$ is the assertion evaluated on the result of the computation. A \textsc{Verified} outcome means that Equation~\ref{eq:fw_query} is unsatisfiable, i.e., the assertion holds for every input that satisfies the assumption.
+
+Harnesses differ in what they quantify over:
+\begin{itemize}
+    \item \textbf{Symbolic harness:} it declares nondeterministic inputs and constrains them with assumptions. ESBMC then reasons about all these inputs at once.
+    \item \textbf{Concrete harness:} it has no nondeterministic input. It recomputes a proposed certificate in C, e.g., the interval endpoints of a layer over a box, and asserts that the certificate has the claimed values. In this case, the statement about all inputs of the box does not come from the solver. It follows from a separate argument about the certificate, which must be stated explicitly.
+\end{itemize}
+Both kinds occur in both studies, and Chapters~\ref{chap:studyA} and~\ref{chap:studyB} state the kind of each harness.
+
+This separation has a direct consequence for soundness. A wrong proposal cannot become a proved fact by itself: it produces a failed or an undecided harness, and the candidate is rejected or the region is left uncertified. However, this protection is only as strong as the path from proposals to results. It requires that every fact used by the final argument has a discharged harness, that each harness encodes the fact that it is associated with, and that the facts are composed correctly. These three requirements are not checked by ESBMC, and they are the subject of Sections~\ref{sec:fw_obligations} and~\ref{sec:fw_trust}.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Obligations, Composition, and Closure}\label{sec:fw_obligations}
+% Sources: S-PDF Eq. (3)-(6), Sec. III-C, V-A, Table IV (note on box
+% margins); L-PDF Eq. (6)-(8), (13), (16)-(17), Sec. 4.8; Lemmas "Block
+% conjunction" and "Output decomposition" (3-metodologia.tex L592-629);
+% L-AUD Sec. 3.2, 5. Ledger: LADC-016. Conflicts: C-02, C-03.
+% Only shared elementary results are stated here. The conditional
+% soundness theorem of Study A and the composition statement of Study B
+% stay in Chapters 5 and 6 (docs/dissertation_structure.md, Section 5).
+
+\begin{sugblock}
+A single harness covers one layer, one block of neurons, or one step of a bound, whereas Definition~\ref{def:fw_robustness} concerns the whole network. Thus, the local results must be composed.
+
+We describe the composition with assume-guarantee contracts. For each layer $l$, let $\Abox{l} \subseteq \mathbb{Z}^{n_{l-1}}$ be an assumption on the input of the layer and $\Gbox{l} \subseteq \mathbb{Z}^{n_l}$ a guarantee on its output. The basic form of a certificate consists of four groups of obligations:
+\begin{align}
+    & q\bigl(B_\varepsilon(\mathbf{x}_0)\bigr) \subseteq \Abox{1}, \label{eq:fw_o1} \\
+    & \forall \widehat{\mathbf{a}} \in \Abox{l} : \; \widehat{f}^{[l]}(\widehat{\mathbf{a}}) \in \Gbox{l}, \qquad l = 1, \dots, L, \label{eq:fw_o2} \\
+    & \Gbox{l} \subseteq \Abox{l+1}, \qquad l = 1, \dots, L-1, \label{eq:fw_o3} \\
+    & \Gbox{L} \subseteq \mathcal{O}_t = \{\widehat{\mathbf{y}} : \widehat{y}_t > \widehat{y}_j \;\; \forall j \neq t\}. \label{eq:fw_o4}
+\end{align}
+
+If Equations~\ref{eq:fw_o1} to~\ref{eq:fw_o4} hold, Definition~\ref{def:fw_robustness} follows by induction over the layers. Equation~\ref{eq:fw_o1} places every encoded input of the region in $\Abox{1}$. Whenever the input of layer $l$ lies in $\Abox{l}$, Equation~\ref{eq:fw_o2} places its output in $\Gbox{l}$, and Equation~\ref{eq:fw_o3} places it in $\Abox{l+1}$. Finally, Equation~\ref{eq:fw_o4} gives the strict dominance of the target logit. Equation~\ref{eq:fw_o3} cannot be omitted, since harnesses that are verified independently do not compose unless the guarantee of one layer implies the assumption of the next.
+
+These four groups are a template, and each study refines it:
+\begin{itemize}
+    \item \textbf{Study A:} the layer contracts constrain the clamped pre-activation, and the next assumption is derived from the guarantee after the ReLU. The output closure is discharged by one symbolic harness per competitor over the last assumption set, which may be strengthened by relational cuts that were validated beforehand.
+    \item \textbf{Study B:} interval boxes of this form are proposed and checked for all layers. However, boxes alone did not satisfy Equation~\ref{eq:fw_o4} in the cases that we report. The certificate therefore adds chains of linear bounds, whose steps are discharged individually, and it replaces the linear order of the layers by a dependency graph of facts.
+\end{itemize}
+Thus, the two studies share the template, but not the certificate format.
+
+We say that a certificate is \textit{closed} when every fact that an obligation assumes is either implied by the input region or is the conclusion of a discharged obligation of the same certificate, and when its output facts imply Equation~\ref{eq:fw_property}. In the template, closure is expressed by Equations~\ref{eq:fw_o1} and~\ref{eq:fw_o3}. In Study A, it is a containment test between consecutive integer boxes. In Study B, it is a dependency closure, in which each fact must have exactly one verified source, together with a closure of the output margins. In both studies, closure is computed in Python. Both studies also check that assumptions are satisfiable, since a harness with a contradictory assumption is verified vacuously.
+
+Two elementary results are used by both studies to split an obligation into smaller queries.
+
+\begin{lemma}[Block conjunction]\label{lem:fw_blocks}
+Let $A$ be a set, let $H_1, \dots, H_m$ be predicates on $A$, and let $J_1, \dots, J_k$ be subsets of $\{1, \dots, m\}$ whose union is $\{1, \dots, m\}$. Then
+\begin{equation}\label{eq:fw_blocks}
+    \forall a \in A : \bigwedge_{i=1}^{m} H_i(a)
+    \quad \Longleftrightarrow \quad
+    \bigwedge_{r=1}^{k} \Bigl( \forall a \in A : \bigwedge_{i \in J_r} H_i(a) \Bigr).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Universal quantification distributes over conjunction, and every index belongs to at least one subset $J_r$.
+\end{proof}
+
+In the framework, $A$ is the assumption set of a layer and $H_i$ is the obligation of output neuron $i$. Lemma~\ref{lem:fw_blocks} states that verifying each block of neurons over the complete assumption set is equivalent to verifying the obligation of the layer. The blocks share the same assumption and the same format. The lemma does not partition the input set, and it does not allow a different precision per block. As a result, smaller blocks reduce the size of each query, but they increase the number of queries.
+
+\begin{lemma}[Output decomposition]\label{lem:fw_output}
+For integer logits $\widehat{\mathbf{y}} \in \mathbb{Z}^{K}$ and a class $t$, the following statements are equivalent: (i) $t$ is the unique maximizer of $\widehat{\mathbf{y}}$; (ii) $\max_{j \neq t} \widehat{y}_j < \widehat{y}_t$; and (iii) $\widehat{y}_t > \widehat{y}_j$ for every $j \neq t$.
+\end{lemma}
+\begin{proof}
+The three statements are reformulations of the definition of a strict maximum.
+\end{proof}
+
+By Lemmas~\ref{lem:fw_blocks} and~\ref{lem:fw_output}, the output closure can be discharged with one obligation per competitor $j \neq t$ over the same assumption set, which is what both studies do.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Trust Boundary}\label{sec:fw_trust}
+% Sources: L-AUD Sec. 3.4, 7, 8; WT P1_checker_closure.md ("What remains
+% trusted"); docs/claude_gpt_chat.md Turn 3 Sec. 5 and Turn 4 Sec. 4;
+% S-PDF Sec. III-B, V-B, VI; esbmc.py at 59042988; L-REC per_run.csv
+% (effective_solver_profile). Conflicts: C-03, C-05, C-19.
+% Ledger: LADC-004, LADC-012, LADC-015, LADC-017, LADC-018, SSV-006,
+% SSV-010, SSV-014.
+% The five evidence levels are those of docs/dissertation_audit.md Sec. 6.
+% The Study B column describes components, not the state of the checker:
+% Chapter 6 must separate the checker used in the campaign from the
+% checker hardened after submission (SSV-005, DIAG-007).
+
+\begin{sugblock}
+A region-level result of this dissertation is never the output of a single tool. It combines verdicts of the solver, computations of our own Python code, mathematical arguments, and assumptions about tools. In this section, we make this combination explicit, because it determines how each result may be worded.
+
+We classify every claim of the dissertation into one of the five evidence levels of Table~\ref{tab:fw_levels}.
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Evidence levels used in this dissertation.}
+    \label{tab:fw_levels}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{2.6cm}>{\RaggedRight\arraybackslash}p{12.4cm}@{}}
+        \toprule
+        \textbf{Level} & \textbf{Meaning} \\
+        \midrule
+        \textsc{Proved} & A \textsc{Verified} verdict of ESBMC on a stated harness obligation, or an elementary mathematical proof given in the text. \\
+        \textsc{Conditional} & A claim that follows from proved obligations only together with trusted components or explicit premises. \\
+        \textsc{Measured} & An observed value, e.g., a count of outcomes, a time, a memory figure, an accuracy, or a comparison of outputs on a finite set of inputs. \\
+        \textsc{Inconclusive} & A timeout, a memory-out, an unknown verdict, or an unresolved proposal. \\
+        \textsc{Assumed} & A premise that is trusted without verification. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table~\ref{tab:fw_trust} then states, for each element of the argument, what establishes it in each study.
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Trust boundary of the two studies. Each entry names what establishes the element: a check by ESBMC, trusted Python code, a paper argument, a measurement, or an assumption.}
+    \label{tab:fw_trust}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{2.7cm}>{\RaggedRight\arraybackslash}p{6.1cm}>{\RaggedRight\arraybackslash}p{6.1cm}@{}}
+        \toprule
+        \textbf{Element} & \textbf{Study A (dense networks)} & \textbf{Study B (CNN)} \\
+        \midrule
+        Local arithmetic obligations
+            & \textbf{ESBMC:} endpoint harnesses of the hidden layers (concrete); one harness per output competitor (symbolic); validation of each relational cut on the quantized prefix (symbolic).
+            & \textbf{ESBMC:} interval blocks of every layer; affine, ReLU, and rounding obligations of every chain step. \\
+        \addlinespace
+        Coverage of a box by a concrete harness
+            & \textbf{Paper argument:} extrema of an affine form over a box and monotonicity of the remaining operators (Chapter~\ref{chap:studyA}).
+            & Stated in Chapter~\ref{chap:studyB}. \\
+        \addlinespace
+        Input coverage (Equation~\ref{eq:fw_coverage})
+            & \textbf{Paper argument:} Lemma~\ref{lem:fw_encoded_interval}. \textbf{Python:} computation of the endpoints. \textbf{Assumed:} the endpoints enclose the requested real region.
+            & \textbf{ESBMC:} monotonicity and endpoints of the byte encoder; membership of the nominal image. \textbf{Python:} selection of the image, the radius, and the preprocessing. \\
+        \addlinespace
+        Composition and closure
+            & \textbf{Python:} containment between consecutive contracts; association of cuts, formats, and tensors; derivation of the final status from the records.
+            & \textbf{Python:} identity of each fact; traversal and linkage of the chain steps; dependency closure; closure of the output margins and clamps; coverage of the required obligations. \\
+        \addlinespace
+        Accumulator range
+            & \textbf{Python:} exact-integer static check.
+            & \textbf{Python:} static bound for the deployed model. \\
+        \addlinespace
+        Deployment identity
+            & \textbf{Assumed:} separate generators around shared arithmetic helpers. \textbf{Measured:} equal integer logits of the C program and the Python reference on test inputs.
+            & \textbf{Python:} binding of the certificate to the hashed C file. \textbf{ESBMC:} sampled rows of this binding. \textbf{Measured:} equal integer logits of the C program and the Python reference on test inputs. \\
+        \addlinespace
+        Harness translation
+            & \multicolumn{2}{>{\RaggedRight\arraybackslash}p{12.4cm}@{}}{\textbf{Assumed:} each generated C expression encodes the obligation that it is associated with.} \\
+        \addlinespace
+        Verifier
+            & \textbf{Assumed:} ESBMC 7.11.0 in bit-vector mode with interval analysis; Z3 or Bitwuzla.
+            & \textbf{Assumed:} ESBMC 7.11.0 in bit-vector mode with interval analysis; Z3. \\
+        \addlinespace
+        Compiler, operating system, hardware
+            & \textbf{Assumed.}
+            & \textbf{Assumed.} \textbf{Measured:} equal outputs on the host and on the board for a finite set of inputs. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Three consequences of Table~\ref{tab:fw_trust} guide the wording of the following chapters:
+\begin{itemize}
+    \item \textbf{Solver verdicts and region-level results are different claims:} a harness obligation that ESBMC verified is \textsc{Proved}. A statement that a region is robust is \textsc{Conditional}, since it also depends on the composition, on input coverage, on the accumulator range, and on deployment identity. Therefore, we write that ESBMC verified an obligation, and that a region is certified under the trust boundary of its study.
+    \item \textbf{Untrusted candidate generators do not remove trust in the checker:} a wrong proposal is harmless only if the trusted code rejects every certificate that is incomplete or wrongly composed. Thus, the code that composes the facts and binds them to the program belongs to the trust base, even though the analyses that propose the facts do not.
+    \item \textbf{Measurements do not enlarge the certified set:} an agreement of outputs on a finite set of inputs supports deployment identity and the correspondence between source and binary. However, it proves neither the equivalence of two programs nor the correctness of a compiler, an operating system, or a board.
+\end{itemize}
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Two Specializations}\label{sec:fw_specializations}
+% Sources: docs/dissertation_audit.md Sec. 4.2, 4.3; L-PDF Sec. 4;
+% S-PDF Sec. II-D, III-C, IV-A, Table II. Ledger: SH-003, LADC-020,
+% LADC-021, SSV-011. Conflicts: C-02, C-04.
+% The detailed comparison table (Table A of the integration guide) has its
+% home in Chapter 7; it is not duplicated here.
+
+\begin{sugblock}
+The two studies specialize the framework as follows.
+
+\textbf{Study A: preimage-guided synthesis (Chapter~\ref{chap:studyA}).} The goal is to select one fixed-point format per layer and to certify the resulting program, for small fully connected ReLU networks. DeepPoly first checks the robustness property on the source network, and regions for which this check does not succeed are not eligible. MILP backward preimages then give, for each layer, a region that is sufficient for the remaining layers to preserve the property, and the search proposes formats and integer contracts from these regions. ESBMC discharges the layer contracts, optionally by blocks of neurons, and the output obligations. The search accepts the first format that passes; thus, it does not claim an optimal bit-width.
+
+\textbf{Study B: integer-CROWN certification (Chapter~\ref{chap:studyB}).} The goal is to certify a given program: a CNN with one global format, which is fixed before verification by an accuracy criterion and not by formal synthesis. No eligibility check on the source network is applied. Interval facts and integer CROWN chains are proposed directly for the integer network. ESBMC discharges the interval blocks and the chain steps, and a Python checker composes them and binds the certificate to the deployed C file. The same C file is then compiled and executed on an embedded board, where only measurements are taken.
+
+The two branches of Figure~\ref{fig:fw_overview} never merge. Study B does not run the DeepPoly and MILP analyses of Study A, and Study A does not use CROWN chains. Furthermore, the relational cuts of Study A and the bound chains of Study B are different mechanisms, which we compare in Chapter~\ref{chap:discussion} together with the remaining differences between the studies.
+\end{sugblock}
+
+% ---------------------------------------------------------------------
+\section{Outcome Taxonomy and Provenance}\label{sec:fw_outcomes}
+% Sources: 3-metodologia.tex L695-724 (status table, rewritten);
+% L-PDF Sec. 4.8, 4.9; src/reports/experiment_summary.py at 59042988
+% (_final_status and status constants); L-REC per_run.csv, per_query.csv,
+% README.md; docs/ladc2026_review/03_EXPERIMENT_MATRIX.md (T3);
+% L-AUD Sec. 3.6, 4, 7; S-PROTO "outcomes" and "reporting_rule";
+% S-PDF Sec. III-C, IV-A, Table II.
+% Ledger: SH-004, LADC-003, SSV-017. Conflicts: C-01, C-15.
+% Statuses PREIMAGE_UNAVAILABLE and MARGIN_TOO_SMALL exist in the report
+% module but their meaning was not checked; they are not listed.
+
+\begin{sugblock}
+Each study records the outcome of every harness and of every region with a fixed vocabulary. We present both vocabularies here, since the following chapters use them without further explanation.
+
+At the level of a single harness, ESBMC returns \textsc{Verified}, \textsc{Failed}, or a resource-bounded outcome, i.e., \textsc{Timeout}, \textsc{Memout}, or \textsc{Unknown}. Two rules hold in both studies:
+\begin{itemize}
+    \item \textbf{Inconclusive is not a refutation:} resource-bounded outcomes are counted neither as proofs nor as refutations, and the corresponding regions remain in the denominator of every reported rate.
+    \item \textbf{A failed harness is not a counterexample by itself:} it shows that a proposed fact does not follow from its assumption. The violating state may be unreachable from the input region. Only a violation that starts in the encoded input region and is replayed on the deployed semantics refutes Definition~\ref{def:fw_robustness}.
+\end{itemize}
+
+At the level of a region, Tables~\ref{tab:fw_outcomes_a} and~\ref{tab:fw_outcomes_b} list the outcomes of the two studies. The identifiers are those stored in the records.
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Region-level outcomes recorded in Study A.}
+    \label{tab:fw_outcomes_a}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{5.4cm}>{\RaggedRight\arraybackslash}p{9.6cm}@{}}
+        \toprule
+        \textbf{Outcome} & \textbf{Meaning} \\
+        \midrule
+        \texttt{SOURCE\_PROPERTY\_INCONCLUSIVE} & DeepPoly did not establish the property on the source network. The region is not eligible, and nothing follows about its robustness. \\
+        \texttt{VERIFIED} & All contract obligations and all other obligations requested by the configuration are verified. \\
+        \texttt{PARTIAL\_VERIFIED} & All contract obligations are verified, but the additional no-saturation obligation requested by the configuration was not discharged. \\
+        \texttt{LAYER\_INCONCLUSIVE} & A hidden-layer contract was not established. The witness is a state of a hidden box and may be unreachable. \\
+        \texttt{MARGIN\_INCONCLUSIVE} & The output obligation was not decided over the last assumption set. \\
+        \texttt{PREIMAGE\_DEFLATION\_EMPTY} & The error budget exceeds the width of the preimage; thus, no candidate contract exists for this format. \\
+        \texttt{TIMEOUT}, \texttt{MEMOUT}, \texttt{UNKNOWN} & Resource-bounded outcome of a required query. \\
+        \texttt{VACUOUS} & An assumption set was found to be empty; certification is blocked. \\
+        \texttt{MARGIN\_REFUTED} & An end-to-end query failed, and its witness was confirmed by the Python interpreter and by the compiled C library. \\
+        \midrule
+        \texttt{deployed-transfer}, \texttt{harness-verified} & Guarantee levels that the report logic derives from the records. They are not the result of an independent certificate checker. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Region-level outcomes fixed by the protocol of Study B.}
+    \label{tab:fw_outcomes_b}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{5.4cm}>{\RaggedRight\arraybackslash}p{9.6cm}@{}}
+        \toprule
+        \textbf{Outcome} & \textbf{Meaning} \\
+        \midrule
+        \texttt{VERIFIED} & Every obligation of a complete-network certificate is verified by ESBMC, and the certificate is closed. \\
+        \texttt{MISCLASSIFIED} & The deployed program mislabels the unperturbed image; thus, there is nothing to certify. \\
+        \texttt{FINDER\_INCONCLUSIVE} & The untrusted finder cannot close every competitor. ESBMC is not run. \\
+        \texttt{BOX\_LEDGER\_INCOMPLETE} & A required interval block is not verified. \\
+        \texttt{EXPORT\_INCONCLUSIVE} & The finder could not export a certificate from the verified interval facts. \\
+        \texttt{CHECK\_FAILED} & An obligation failed. The certificate is wrong; this is not a counterexample. \\
+        \texttt{CHECK\_INCONCLUSIVE} & An obligation ended in \textsc{Timeout}, \textsc{Memout}, or \textsc{Unknown}, or the aggregation refused the certificate. \\
+        \texttt{NOT\_RUN\_BUDGET} & The finder was positive, but the launch cutoff passed before the checking of the region began. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The two vocabularies are not interchangeable, since they describe different certificates. However, both separate the same four situations: a certified region, a refuted region, an inconclusive region, and a region to which the method does not apply, i.e., a region that fails the source check in Study A or a misclassified nominal image in Study B. The two studies treat the last situation differently. Study A removes such regions before verification, whereas Study B keeps them in the denominator.
+
+Two terms have a different meaning in each study, and we fix them in Table~\ref{tab:fw_terms} to avoid confusion.
+
+\begin{table}[!ht]
+    \centering
+    \color{blue}
+    \caption{Terms with a study-specific meaning.}
+    \label{tab:fw_terms}
+    \footnotesize
+    \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{2.2cm}>{\RaggedRight\arraybackslash}p{6.3cm}>{\RaggedRight\arraybackslash}p{6.3cm}@{}}
+        \toprule
+        \textbf{Term} & \textbf{Study A} & \textbf{Study B} \\
+        \midrule
+        Block & At most $\beta$ output neurons of one dense layer, verified over the complete assumption of the layer & A group of output neurons of one layer in the interval stage \\
+        Monolithic & One query for a complete hidden layer ($\beta = 0$) & One ESBMC run on the whole deployed C program \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Finally, every reported result is tied to recorded artifacts. In Study A, each run records the source revision, the ESBMC version, the solver profile, the resource limits, and the status of every query, and the tables of Chapter~\ref{chap:studyA} are generated from a frozen snapshot of these records. In Study B, a protocol file committed before any verification run fixes the list of images, the radius, the resource limits, the outcome vocabulary, the hash of the deployed C file, and the hashes of the verifier sources, and later amendments are recorded in the same file. Results obtained after the submission of the two papers are reported separately and are never added to these populations.
+
+The next chapter instantiates the framework for Study A. It uses forward bounds and backward preimages to guide the synthesis of per-layer fixed-point formats, and it shows why a verified chain of local contracts must be distinguished from a result about the original input region.
+\end{sugblock}

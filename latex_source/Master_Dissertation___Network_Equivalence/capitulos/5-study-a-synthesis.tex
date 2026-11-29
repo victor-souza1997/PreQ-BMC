@@ -1,0 +1,59 @@
+% =====================================================================
+% Chapter 5 -- Study A: Preimage-Guided Quantization Synthesis for Dense Networks
+% Skeleton created 2026-11-17 (Step 1). Headings only: no body text yet.
+% Plan: docs/dissertation_structure.md, Section 3; written in Step 4
+%       of docs/dissertation_edit_plan.md.
+% New or proposed text goes inside \sug{...} so that it prints in blue.
+% Writing style: docs/dissertation_writing_profile.md.
+% Source tags (D-TEX, L-PDF, S-PDF, L-AUD, L-REC, S-EVID, S-PROTO, WT) and
+% conflict IDs (C-xx) are defined in docs/scientific_conflicts.md; claim
+% IDs (SH-, LADC-, SSV-, DIAG-, QUAL-) in docs/evidence_ledger.csv.
+% =====================================================================
+\chapter{Study A: Preimage-Guided Quantization Synthesis for Dense Networks}\label{chap:studyA}
+% Rewritten from the LADC paper. Read-only checks before writing: chaining rule and budget
+% formula (C-14); solver-profile mapping (C-19); varying-coordinate count per region (B-3).
+% Not carried over: end-to-end modes as an evaluated feature, the old Algorithm 1, the old
+% ESBMC flag list (C-09).
+
+\section{Scope}\label{sec:sa_scope}
+% Action: REWRITE. Sources: L-PDF Sec. 5.1. Constraints: small dense ReLU networks.
+
+\section{Source Prerequisite and Backward Preimages}\label{sec:sa_preimages}
+% Action: RELOCATE. Sources: 3-metodologia.tex L505-513; L-PDF Sec. 4.2.
+% Constraints: the gate is an eligibility filter. Ledger: LADC-020.
+
+\section{Candidate Formats and the Derived Error Budget}\label{sec:sa_budget}
+% Action: REWRITE. Sources: L-PDF Sec. 4.3; 3-metodologia.tex L535-549.
+% Constraints: pending C-14; no optimality. Ledger: LADC-021, LADC-023.
+
+\section{Layer Contracts, Chaining, and the Output Proof}\label{sec:sa_contracts}
+% Action: REWRITE. Sources: L-PDF Sec. 4.2, 4.4, 4.7; L-AUD Sec. 3.2.
+% Constraints: the hidden harness is a deterministic endpoint check; the endpoint lemma is a paper result.
+% Ledger: LADC-017.
+
+\section{Block-Wise Verification}\label{sec:sa_blocks}
+% Action: RETAIN. Sources: 3-metodologia.tex L582-603.
+% Constraints: refers to the shared lemma in Chapter 4. Ledger: LADC-016.
+
+\section{Relational Cuts}\label{sec:sa_cuts}
+% Action: REWRITE. Sources: L-PDF Sec. 4.6; L-AUD Sec. 3.2, Sec. 6.
+% Constraints: mechanism (ii) only; mechanism (i) as a historical remark (C-02).
+% Ledger: LADC-007, LADC-008, LADC-009.
+
+\section{Conditional Soundness}\label{sec:sa_soundness}
+% Action: REWRITE. Sources: 3-metodologia.tex L738-759; L-AUD Sec. 3.3.
+% Constraints: the seven premises of the audit; CONDITIONAL. Ledger: LADC-019.
+
+\section{Experimental Setup}\label{sec:sa_setup}
+% Action: REWRITE. Sources: L-PDF Sec. 5.1.
+% Constraints: solver per dataset (C-19). Ledger: LADC-022.
+
+\section{Results}\label{sec:sa_results}
+% Action: REWRITE. Sources: L-PDF Tables 2-4, Fig. 2; L-REC.
+% Constraints: the three separate statements of C-01; raw status shown; MNIST 100 separate.
+% Ledger: LADC-001 to LADC-003, LADC-005 to LADC-007, LADC-010 to LADC-014. Blockers: B-1, D-1.
+
+\section{Limits of the Study}\label{sec:sa_limits}
+% Action: NEW. Sources: L-AUD Sec. 1.
+% Constraints: encoded domain; pre-filtered cohort; single timing observations.
+% Ledger: LADC-004, LADC-024. Blocker: B-3.

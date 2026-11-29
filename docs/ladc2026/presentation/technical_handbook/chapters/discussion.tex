@@ -1,0 +1,270 @@
+\newcommand{\issue}[7]{\sub{#1}
+\begin{description}[leftmargin=0pt,labelsep=.4em,itemsep=1pt,font=\sffamily\bfseries\small\color{ink}]
+\item[Problem.] #2
+\item[Why it matters / claim affected.] #3
+\item[Does it invalidate a result?] #4
+\item[Still defensible.] #5
+\item[To resolve.] #6
+\item[Say it like this.] \emph{#7}
+\end{description}}
+
+\ch{Scientific weaknesses and how to explain them}{Weaknesses}\label{ch:weak}
+\lead{A specialist will respect a limitation stated precisely. They will not respect one that is hidden, or one that is inflated into a failure that was never observed.}
+
+Two kinds of finding appear below. A \textcolor{risk}{demonstrated problem} has a concrete counterexample or a confirmed record. A \textcolor{amber}{missing proof} is an obligation that nobody has discharged; it is not evidence that a result is false. No input inside one of the 26 accepted integer boxes has been shown to violate its stated margin. The original experimental directories are no longer available, so the saved summaries cannot be replayed query by query; this is a reproducibility gap, not a refutation.
+
+\issue{1. Encoder coverage \textnormal{\textcolor{risk}{(demonstrated, general construction)}}}
+{The integer proof starts at $A^1$. The real property needs $q(B)\subseteq A^1$. The implementation builds $A^1$ by quantizing float32-normalized endpoints, and Chapter 14 shows a real input whose code (0) falls outside the resulting box $[1,8]$.}
+{It blocks the step from Eq.~\eqref{eq:encoded} to Eq.~\eqref{eq:real}, i.e.\ any real-input robustness claim.}
+{No. It refutes the general construction, not any of the 26 encoded results. For the 13 MNIST cases the reconstructed exact and float32 endpoint codes agree.}
+{The encoded-domain theorem for each accepted box.}
+{Per case, enclose the true endpoints with exact or outward-rounded arithmetic, check their codes against $A^1$ and bind the evidence to the exported model and harness.}
+{The proof covers the integer box. Mapping every real input into that box is a separate premise, and we have a small example where the general construction misses one code.}
+
+\issue{2. Outward-rounded preimages \textnormal{\textcolor{risk}{(demonstrated non-implication)}}}
+{$\hat P=[\lfloor Sp^-\rfloor,\lceil Sp^+\rceil]\supseteq S\cdot P$. For $P=[0.1,1.2]$ and $S=8$, $\hat P=[0,10]$, and code 10 decodes to $1.25\notin P$.}
+{An integer containment check does not imply containment in the real preimage, so the Quadapter-style implication cannot be inherited.}
+{No. The final classification never relies on that implication; the output margin is checked directly in integers.}
+{Preimages are proposals that guide format search.}
+{If a real-preimage claim is wanted: inward rounding, a certified safe boundary and explicit units.}
+{The preimage tells us where to look. The integer margin check is what accepts the candidate.}
+
+\issue{3. Error-budget cancellation \textnormal{\textcolor{amber}{(interpretation)}}}
+{For a nonempty target, $\hat T\oplus[-\delta,\delta]=\hat P$, so the asserted interval is the outward preimage itself.}
+{The budget changes which candidates are tried (empty targets are rejected), not what is finally asserted.}
+{No.}
+{The budget is a conservative feasibility screen with clear units (Chapter 6).}
+{Nothing needed for the encoded theorem; describe the role accurately.}
+{The budget filters candidates. It does not prove robustness or numerical equivalence on its own.}
+
+\issue{4. Deterministic hidden endpoints \textnormal{\textcolor{amber}{(proof split)}}}
+{Hidden harnesses evaluate two fixed inputs per row; no nondeterministic vector appears.}
+{The universal statement over the box comes from the endpoint lemma, not from ESBMC.}
+{No; the lemma is correct under exact arithmetic and monotone post-MAC operations.}
+{Sign-aware extrema plus monotone rounding, bias, clamp and ReLU (Chapter 8).}
+{State the lemma as a premise and keep the arithmetic-representability evidence with it.}
+{ESBMC checks the two extremal executions; a short monotonicity argument extends the bound to every input in the box.}
+
+\issue{5. Arithmetic representability \textnormal{\textcolor{amber}{(missing proof in general)}}}
+{The paper's ESBMC profiles do not enable \code{--overflow-check}. The endpoint lemma needs every intermediate in \code{__int128} to be exact.}
+{Signed overflow would break monotonicity even if the final value looks plausible.}
+{No overflow witness exists. For the reported widths, $784\cdot2^{14}\cdot2^{14}<2^{38}$ bounds the core MAC far below $2^{127}$.}
+{Representability of the core MAC for these models.}
+{Check every prefix, product, negation, rounding addition and auxiliary cut expression for the exact harnesses.}
+{The accumulator has about 89 bits of headroom for these widths. A general proof would also cover the auxiliary expressions; that is an explicit premise.}
+
+\issue{6. Trusted Python composition \textnormal{\textcolor{amber}{(trust boundary)}}}
+{Python builds each next-layer box from checked bounds and decides which harness to run.}
+{The induction is sound only if the boxes, scales and candidate really match between harnesses.}
+{No mismatch has been found.}
+{The local obligations and the composition rule $\rho(G_{\rm pre}\cap E)\subseteq A_{\rm next}$.}
+{Emit the composition as a certificate and re-check it, or bind model and harness hashes.}
+{ESBMC checks each local contract; the composition is a mathematical step carried out by our Python code, which is part of the trusted base.}
+
+\issue{7. Harness and export correspondence \textnormal{\textcolor{amber}{(missing proof)}}}
+{Deployment C and verification harnesses come from separate renderers; the end-to-end mode was off.}
+{The claim is about generated obligations, not the compiled executable.}
+{No; Python and C agree on every tested integer logit.}
+{Bit-precise checks of the modeled layer transitions.}
+{Prove renderer correspondence or verify the exported execution end to end.}
+{We verified generated C obligations and composed them. We did not verify the compiled binary.}
+
+\issue{8. Skipped no-saturation check and PARTIAL\_VERIFIED \textnormal{\textcolor{risk}{(confirmed status)}}}
+{\code{no_saturation_status = SKIPPED}; the raw overall status is \code{PARTIAL_VERIFIED} in all 26 cases.}
+{``Full pipeline pass'' would be false under the pipeline's own criterion.}
+{No; clipping is inside the verified semantics.}
+{26/26 verified encoded contracts.}
+{Prove pre-clamp bounds on each layer's domain.}
+{The margin is verified with saturation modeled. Whether saturation ever occurs was not checked, which is why the status reads partial.}
+
+\issue{9. Two-run source provenance \textnormal{\textcolor{risk}{(confirmed mismatch, cause unknown)}}}
+{Two primary rows use an evidence predicate that requires a safety-status field missing from the recorded clean revision \code{e7b1aa86}.}
+{Exact reproduction from the commit ID alone is not possible.}
+{No; it does not show those runs failed.}
+{The recorded outcomes, reported with the discrepancy.}
+{Recover the executed source and reports.}
+{Two runs were produced from a working tree slightly different from the recorded commit; recovering it is on our list.}
+
+\issue{10. Source eligibility gate \textnormal{\textcolor{amber}{(medium)}}}
+{The implemented gate compares with $\ge$ on ordinary floating bounds; the paper specifies a strict property.}
+{A tie could pass the gate.}
+{No; every recorded source margin was positive.}
+{DeepPoly as an eligibility screen.}
+{Use a strict gate with outward-rounded numerical enclosures.}
+{DeepPoly screens the source model; it is not a proof of the floating-point execution or of the C.}
+
+\issue{11. Experimental design and comparisons \textnormal{\textcolor{amber}{(ordinary limitations)}}}
+{Single timings, separate baseline experiments, nested radii, small dense models, different external properties and unverified tensor identity.}
+{Limits generalization and any speed ranking.}
+{No.}
+{Feasibility and the matched $\beta=5,2,1$ trend.}
+{Repeated, matched runs on larger models; a common property for tool comparison.}
+{These are positioning results, not a benchmark win.}
+
+\ch{Preparing for the technical discussion}{Questions}\label{ch:qa}
+\lead{Twenty-two questions, each answered at three depths. Speak the short answer first; give the deeper one only if the questioner follows up.}
+
+\newcommand{\qa}[7]{\sub{#1}
+{\small\begin{description}[leftmargin=0pt,labelsep=.4em,itemsep=1pt,font=\sffamily\bfseries\color{ink}]
+\item[Simply.] #2
+\item[Say.] \emph{``#3''}
+\item[Deeper.] #4
+\item[See.] #5
+\item[Do not claim.] \textcolor{risk}{#6}
+\item[Backup slide.] #7
+\end{description}}}
+
+\qa{Q1. What exactly was verified in the 26 cases?}
+{Integer C obligations for one candidate format per region.}
+{For every integer input in the first assumed box, the generated fixed-point network gives the target class a strictly larger logit than every rival.}
+{Hidden contracts (UNSAT at two extrema per row), composition, then symbolic rival queries. Status PARTIAL\_VERIFIED because no-saturation was skipped.}
+{Eq.~\eqref{eq:encoded}; \Fref{proof}}
+{Real-input robustness, the executable, ``full pass''.}{18, 23}
+
+\qa{Q2. Why do two deterministic endpoints suffice?}
+{Each weight's sign tells you which end of an input interval minimizes the row.}
+{Low inputs for positive weights and high inputs for negative weights give the exact minimum; swapping gives the maximum. Rounding, bias, clamp and ReLU preserve order, so checking those two covers the box.}
+{Eq.~\eqref{eq:extrema}; monotonicity needs no overflow and a positive scale divisor.}
+{\Fref{extrema}, \Fref{endpoint}}
+{That ESBMC enumerated every input.}{30, 31}
+
+\qa{Q3. Does the result cover every real input in the $\varepsilon$-ball?}
+{Only if the encoder maps the ball into the first box.}
+{That is an additional premise, $q(B)\subseteq A^1$. We have a toy example where the general float32 construction misses one code, and for MNIST the reconstructed endpoints agree, but we have no independent certificate per case.}
+{Chapter 14; half-tie boundary example with $F=3$.}
+{\Fref{coverage}, Eq.~\eqref{eq:coverage}}
+{That the 26 results are invalid, or that they transfer.}{23}
+
+\qa{Q4. What is new compared with Quadapter and QNNVerifier?}
+{The interface between them.}
+{Quadapter proposes formats from preimages at model level; QNNVerifier checks fixed implementations. We turn the proposals into integer C contracts, verify them blockwise and compose them into an output-margin theorem about the generated code.}
+{Tightened composition, mixed-scale MAC, row decomposition.}
+{\Fref{backward}, \Fref{contracts}}
+{A new primitive or a speed advantage.}{36, 38--41}
+
+\qa{Q5. Why does the pipeline itself report PARTIAL\_VERIFIED?}
+{One configured check was skipped.}
+{The contracts verified; the separate formal no-saturation check was skipped, so the pipeline's strongest label was not reached.}
+{Clipping is modeled; its absence was not proved.}
+{Chapter 16}
+{``26 full passes''.}{18}
+
+\qa{Q6. How can the next layer assume a smaller box than the contract gives?}
+{A second assertion proves a tighter enclosure.}
+{The harness also proves $E=[-1,5]$. Intersecting with $G_{\rm pre}=[-3,8]$ and applying ReLU gives $[0,5]$ instead of $[0,8]$. Without that second check, $[0,5]$ would be unjustified.}
+{Eq.~\eqref{eq:chain}}
+{\Fref{tighten}}
+{That Python's handoff flag alone justifies it.}{14 (body), 30}
+
+\qa{Q7. What does the error budget buy you?}
+{A quick way to reject hopeless formats.}
+{It reserves integer room for weight, bias-rescaling and inherited error. If the deflated target is empty, the candidate is dropped. For a nonempty target the final assertion is the outward preimage.}
+{Eqs.~\eqref{eq:budget}, \eqref{eq:deflate}}
+{\Fref{budget}}
+{That it proves equivalence or robustness.}{29}
+
+\qa{Q8. Can the \code{__int128} accumulator overflow?}
+{Not at these sizes.}
+{Fan-in 784 and widths up to 15 bits bound the core MAC below $2^{38}$. We did not enable ESBMC's overflow check, so representability is a stated premise backed by that bound.}
+{Auxiliary expressions need their own bound.}
+{Chapter 8}
+{That ESBMC proved no overflow.}{30}
+
+\qa{Q9. Why not run ESBMC on the whole quantized program?}
+{It gets too large for the solver.}
+{One formula with every neuron's arithmetic grows quickly; contracts and blocks keep each query small. The measured effect is the drop from 68.5 to 2.6 s in the largest hidden query at $\beta=5\to1$.}
+{Ch.~10}
+{\Fref{blocks}, \Fref{cost}}
+{A complexity-class change or general speedup.}{31, 34}
+
+\qa{Q10. What exactly does ESBMC prove at the output layer?}
+{The target beats each rival on a shared symbolic hidden vector.}
+{One symbolic vector in the assumed box feeds both logits, so their correlation is kept. One query per rival, strict inequality.}
+{Eq.~\eqref{eq:rival}}
+{\Fref{margins}}
+{That SAT there proves a network counterexample.}{32}
+
+\qa{Q11. Why do you need DeepPoly and MILP if ESBMC decides?}
+{They find good candidates; ESBMC accepts them.}
+{DeepPoly screens eligibility and bounds activations; CBC proposes intermediate regions that steer the precision search. Removing them does not break soundness, but it removes the guidance that makes the search productive.}
+{Chapters 4 and 5}
+{\Fref{pipeline}}
+{That they certify the C.}{28}
+
+\qa{Q12. Did you verify the compiled executable?}
+{No.}
+{We verified generated C obligations under ESBMC's model of C, and composed them mathematically. The compiler, runtime and Python wiring are outside that proof.}
+{Separate renderers; end-to-end mode off.}
+{\Fref{proof}}
+{Binary or system verification.}{23}
+
+\qa{Q13. Why one in ten before and 26 of 26 now?}
+{Different experiments, different criteria.}
+{The earlier evaluation used an earlier revision and a stricter deployed-transfer criterion. The 26 count encoded-contract successes.}
+{Chapter 16}
+{A measured improvement factor.}{37}
+
+\qa{Q14. How meaningful is a quarter-pixel radius?}
+{Small, but not empty.}
+{For sample 3 at $F=8$, 34 of 784 encoded coordinates still vary. Larger radii make all 784 vary.}
+{Varying-coordinate table}
+{Chapter~\ref{ch:evidence}}
+{That it is perceptually broad robustness.}{33}
+
+\qa{Q15. Is the block-size comparison fair?}
+{Only the 300-second rows.}
+{$\beta=5,2,1$ share the limit and revision; the baseline and single-block rows were separate experiments with larger limits.}
+{Ch.~16}
+{\Fref{cost}}
+{A controlled speedup over the baseline.}{34}
+
+\qa{Q16. Are the bit-widths optimal?}
+{No claim of optimality.}
+{They are the first feasible formats found by the configured search. A smaller format could be safe but rejected by the screen or time out.}
+{Search order, timeouts}
+{\Fref{search}}
+{Minimal or optimal widths.}{28}
+
+\qa{Q17. Why is Quadapter faster?}
+{It answers an easier, different question.}
+{Quadapter checks preimage containment in its quantization model; we check integer C obligations with many solver calls. Budgets and searches differ.}
+{Comparison table}
+{Chapter~\ref{ch:evidence}}
+{That either tool is better.}{22, 36}
+
+\qa{Q18. Why did CEG4N time out?}
+{Its search did not finish in the budget.}
+{CEG4N targets top-1 equivalence between the float and quantized networks, with its own refinement loop. A timeout gives no information about safety.}
+{Comparison table}
+{Chapter~\ref{ch:evidence}}
+{That the cases are unsafe or that CEG4N failed.}{36}
+
+\qa{Q19. Does the storage percentage mean less memory on the board?}
+{It is a nominal packing estimate.}
+{Bits per parameter against 32-bit floats. The certified C stores parameters in \code{int64_t}; no packed binary or RAM was measured.}
+{Saving formula}
+{Chapter~\ref{ch:evidence}}
+{Measured memory reduction.}{21, 33}
+
+\qa{Q20. Why did cut validation cost so much and help so little?}
+{Most validations timed out.}
+{308 validations, 100 succeeded, 208 timed out, 82.3\% of recorded ESBMC time. Formats and verified counts were identical with and without cuts. A plausible explanation, not tested, is that the boxes were already sufficient.}
+{Ch.~12}
+{\Fref{cuts}, \Fref{cuttest}}
+{A causal explanation.}{35}
+
+\qa{Q21. What is a SAT result at a hidden layer worth?}
+{A witness in the box, maybe unreachable.}
+{The box over-approximates reachable states, so a SAT witness may not come from any real input. Replay it from an original input before calling it a counterexample.}
+{Ch.~11}
+{\Fref{margins}}
+{That SAT means the image changes class.}{32}
+
+\qa{Q22. Which solver did you use, and is there a fixed-point theory?}
+{Integer bit-vectors, Z3 and Bitwuzla.}
+{Fixed point is expressed as integer C operations; ESBMC encodes them as bit-vectors. Z3 ran the MNIST queries, Bitwuzla Iris and Seeds.}
+{Ch.~7}
+{\Fref{vc}}
+{That the paper's ``Z3 throughout'' is exact.}{17}
+
+\src{Full answers to all 53 questions are in \path{LADC2026_Technical_Study_and_Defense_Guide.md} \cite{guide}; audit findings from \code{SOUNDNESS_AUDIT.md} and \code{MATHEMATICAL_AUDIT_LADC2026.md} \cite{audit}.}

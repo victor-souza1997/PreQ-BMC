@@ -1,0 +1,15 @@
+\babel@toc {english}{}\relax 
+\babel@toc {english}{}\relax 
+\babel@toc {english}{}\relax 
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Overview of the framework. The two studies generate candidates in different ways and share the verified object, the discharge of local obligations with ESBMC, and the need for a composition step.}}{5}{figure.caption.5}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces Artifacts of the framework and what establishes each link. Only the step from a harness to a verified obligation is checked by ESBMC. The remaining links are trusted, assumed, or measured, as detailed in Section~\ref {sec:fw_trust}.}}{6}{figure.caption.6}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }

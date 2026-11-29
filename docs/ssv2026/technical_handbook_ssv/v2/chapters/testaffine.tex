@@ -1,0 +1,41 @@
+\pg{A test margin, from two logits to 768 features}
+Take test image 06267. The target is 40. Rival 38 has the smallest certified raw gap. Its shard entry is \code{chains_L4.jsonl.gz}, record 39 (one-based). Read the sparse pair $(38,-65536),(40,+65536)$ as the question being asked: how small can $65536(r_{40}-r_{38})$ become for one allowed image? The initial constant is zero. Step s0 expands the two dense rows into a single signed row on their common hidden input $h$.
+
+\begin{lstlisting}[language=C]
+// s0_affine_0.c, lines 47-51; literal operands, labels shortened.
+__int128 g_0 = ((__int128)31 * 65536)
+             + ((__int128)(-53) * (-65536));
+__ESBMC_assert(g_0 == 5505024, "g 0");
+__int128 q_0 = floor_div_i128(g_0, 256);
+__ESBMC_assert(q_0 == 21504, "floor 0");
+__ESBMC_assert(g_0 - 256*q_0 == 0, "residual 0");
+\end{lstlisting}
+Column 0 receives both rows because both use feature $h_0$. Their contributions have the same sign: $31D-(-53)D=84D$. Dividing by 256 gives $21{,}504h_0$. Column 1 has the opposite balance: $(2-11)D=-589{,}824$, yielding $-2{,}304h_1$. The verification condition asks whether \emph{any} emitted equality is false with these literal operands. It contains no free image bytes. The chunk record is \textsc{verified}, 1.388 s. The source binder must still justify why the literals refer to these two rows and this same feature.
+
+The serialized s0 output has 761 nonzero coefficients. All residuals vanish here because $D$ is divisible by 256. Rounding still matters: rounding two independent logits can change their difference. The bias contribution is $6D=393{,}216$, the coefficient norm is $2D=131{,}072$, and the rounding charge is $128(2D)=16{,}777{,}216$. The separate constant-close harness (\textsc{verified}, 0.204 s) establishes
+\[
+ C_1=0+393{,}216+\floor{(0-16{,}777{,}216)/256}=327{,}680 .
+\]
+Consequently the new form is $\sum_j q_jh_j+327{,}680$. Equation~\eqref{eq:affine} makes this a lower bound for all reachable $h$. It needs the shared rounding lemma, the actual source row and complete support. The original renderer missed touched zero columns; the post-submission evidence below supplies the corresponding identities.
+\src{Test 06267, 005/check\_l4/harnesses/chain\_00038, file prefix chain\_margin\_40-38. The adjacent check\_summary.json and per-call logs record results; EVIDENCE.md gives paths and hashes.}
+\pg{A convolutional step with a nonzero remainder}
+Follow coordinate 10 through the same chain. After activation substitution (worked in Chapter~15), its signed coefficient is $-6515$. Step s2 pulls this coefficient through the L3 convolution. For input column 10 the only contributing weight is 157. The result is negative, so truncation toward zero would select the wrong predecessor coefficient.
+\begin{lstlisting}[language=C]
+// s2_affine_0.c, lines 72-76; labels and casts abbreviated.
+g_10 = (__int128)157 * (-6515);
+assert(g_10 == -1022855);
+q_10 = floor_div_i128(g_10, 256);
+assert(q_10 == -3996);
+assert(g_10 - 256*q_10 == 121);
+\end{lstlisting}
+Check by hand: $256(-3996)+121=-1{,}022{,}855$. Hidden $h_{10}$ is nonnegative. Taking its lower side as zero may discard a positive $121h_{10}$, but cannot increase a lower bound. A different column shows why the certificate can profit from a tighter fact. At column 25, $488{,}355=256(1907)+163$. The cited chain-backed side \code{fact/L2/n25/lower} gives 181. This yields $163(181)=29{,}503$ in the residual sum. The raw lower side transfers to the hidden value because $0<181\le32767$ and the activation is monotone.
+
+The chunk verifies products, quotient and remainder (\textsc{verified}, 1.838 s). The close program rebuilds the dot products, checks the cited positive bounds' format and sums all retained columns. Lines 1582--1587 establish the three inputs and the result
+\[
+ C_3=-30{,}124{,}416+105{,}768{,}124+
+       \floor{(751{,}419-245{,}558{,}528)/256}=74{,}687{,}430 .
+\]
+This separate record is \textsc{verified}, 0.306 s. The arithmetic would still pass for a consistently transcribed yet unrelated bound 181. A composer must link it to the proof for L2 neuron 25 on this image. This explains why a signed row, an arithmetic identity and a dependency record are three separate pieces of evidence.
+
+\practice{A missing column in this very step sequence}{In s0, column 302 receives $(-15)D+(-15)(-D)=0$. The P2 harness \code{zero_00032.c}, lines 47--51, verifies $g=q=\rho=0$. It covers six touched columns for this step: 302, 355, 471, 515, 557 and 687. Across image 06267 the supplement checked 448 such columns, i.e., 1,344 identities in 241 additional harnesses. For 04083 it checked 535 columns, 1,605 identities in 264 harnesses. The supplement changes solver coverage, while the serialized margin stays 584.}
+\input{chapters/actualoverlap}

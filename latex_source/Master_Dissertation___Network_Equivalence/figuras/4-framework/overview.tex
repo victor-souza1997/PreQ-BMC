@@ -1,0 +1,59 @@
+% Figure: overview of the framework with its two specializations.
+% Input by capitulos/4-framework.tex inside a figure environment.
+% Drawn in the current colour, so it is blue in the draft and black once
+% the suggestion colour is removed. Needs tikz with arrows.meta and fit.
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt,
+                text width=#1, minimum height=9mm},
+    arr/.style={-{Latex[length=2mm]}, semithick},
+    meas/.style={-{Latex[length=2mm]}, semithick, densely dotted},
+  ]
+  % input
+  \node[box=7.4cm] (in) at (0,0)
+    {Trained network $\mathcal{N}$, nominal input $\mathbf{x}_0$,
+     radius $\varepsilon$, target class $t$};
+
+  % candidate generation, two branches
+  \node[box=6.2cm] (a1) at (-3.85,-2.15)
+    {\textbf{Study A} (Chapter~\ref{chap:studyA})\\
+     DeepPoly bounds on the source network;\\ eligibility check};
+  \node[box=6.2cm] (b1) at (3.85,-2.15)
+    {\textbf{Study B} (Chapter~\ref{chap:studyB})\\
+     One global format Q7.8,\\ fixed before verification};
+  \node[box=6.2cm] (a2) at (-3.85,-4.25)
+    {MILP backward preimages;\\ search of per-layer formats
+     $\zeta^{[l]}$\\ and layer contracts};
+  \node[box=6.2cm] (b2) at (3.85,-4.25)
+    {Interval facts and integer CROWN\\ chains for the integer network};
+  \node[draw, dashed, rounded corners=3pt, inner sep=5pt,
+        fit=(a1)(b1)(a2)(b2)] (cand) {};
+  \node[anchor=south west, inner sep=1.5pt] at (cand.north west)
+    {\textit{Candidate generation: proposals, not proofs}};
+
+  % formal discharge
+  \node[box=7.4cm] (c) at (0,-6.55)
+    {Generated fixed-point C program $\widehat{\mathcal{N}}$\\
+     and C harnesses for the proposed facts};
+  \node[box=7.4cm] (e) at (0,-8.25)
+    {ESBMC: local obligations on the\\ fixed-point arithmetic of the program};
+  \node[box=7.4cm] (p) at (0,-9.95)
+    {Composition and closure\\ (trusted Python code and paper arguments)};
+  \node[box=7.4cm] (o) at (0,-11.65)
+    {Region outcome: certified, refuted, or inconclusive};
+
+  % measurement, outside the proof
+  \node[box=3.0cm] (m) at (6.2,-8.25)
+    {Compiled binary on host or board:\\ measured only};
+
+  \draw[arr] (in.south) -- ++(0,-0.35) -| (a1.north);
+  \draw[arr] (in.south) -- ++(0,-0.35) -| (b1.north);
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (a2.south) -- ++(0,-0.45) -| ([xshift=-12mm]c.north);
+  \draw[arr] (b2.south) -- ++(0,-0.45) -| ([xshift=12mm]c.north);
+  \draw[arr] (c) -- (e);
+  \draw[arr] (e) -- (p);
+  \draw[arr] (p) -- (o);
+  \draw[meas] (c.east) -| (m.north);
+\end{tikzpicture}

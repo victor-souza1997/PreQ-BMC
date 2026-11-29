@@ -1,0 +1,41 @@
+\ch{Certificate dependencies and composition}{The conditional theorem}
+\lead{A local proof can assume an upstream bound only if another verified argument establishes it for the very same execution.}
+Let $A_l$ be the admissible input set for layer $l$, $f_l^C$ its finite-width implementation, and $G_l$ its guaranteed outputs. The paper's conceptual contracts are
+\begin{align}
+Q_{\rm in}(B_\varepsilon(x))&\subseteq A_1,\label{eq:base}\\
+\forall v\in A_l:\ f_l^C(v)&\in G_l,\label{eq:step}\\
+G_l&\subseteq A_{l+1}\quad(l<L),\label{eq:link}\\
+G_L&\subseteq\{z:z_c>z_k\text{ for every }k\ne c\}.\label{eq:final}
+\end{align}
+Pick any allowed $x'$. Eq.~\eqref{eq:base} establishes the first hypothesis. Use Eqs.~\eqref{eq:step} and \eqref{eq:link} repeatedly to obtain Eq.~\eqref{eq:final}. This is the induction argument. It requires the ordered layer computations to match those in the deployed reference source.
+
+\plate{dependencies}{A dependency can span layers and be reused by many roots. For example, a ReLU on L1 can need a raw upper side previously established by an L1 chain with its own input-box dependencies.}
+\pg{Why a directory of successful harnesses is insufficient}
+The actual structures represent more than adjacent boxes. An affine or ReLU chain preserves signed relations all the way back to the original bytes. An internal side is keyed by layer, neuron and direction. A chain-backed fact must have its own established source; a box-backed fact must cite the responsible verified block. Step coefficients and constants must link, minus signs must preserve orientation, and roots must refer to the same deployment, image, nominal class, radius and input box. A successful shard alone may have unverified dependencies in another shard.
+
+\plate{theorem}{Conditional theorem for the reference C. The universal quantifier is introduced at the base and preserved through each implication.}
+The aggregator checks statuses, required shard coverage, records and hashes and rejects incomplete/aborted shards. Python handles structural closure, rule applicability and source correspondence. The historical checks had identified structural gaps, documented in Chapter~25. Later coverage and mutation checks give separate evidence about saved exports. A network-level theorem can be stated conditionally only with those trust and provenance qualifications.
+
+\plate{factdag}{Edges show prerequisites for a dependent fact. The pictured downstream use is schematic; only the named validation side and its bound are taken from the pilot. No classifier follows from that side in isolation.}
+\practice{Failure exercise}{A valid upper bound for neuron 3052 has the same value as an upper bound for neuron 3053. Can they be exchanged? No. Their propositions mention different variables. Checking the integer value alone would erase the distinction.}
+\input{chapters/testtheorem}
+\ch{Input encoding and the proof boundary}{Byte encoding}
+\plate{encoding}{The starting interface is the resized RGB array. The neighboring raw bytes are mapped to code space before the first verified layer.}
+The deployed preprocessing uses center-aligned nearest-neighbor resizing. The formal ball lives at the interface after that resize. For each byte $b\in[0,255]$, normalization by $1/256$ followed by scaling to Q7.8 yields exactly $b$. Thus $0\mapsto0$, $128\mapsto128$ and $255\mapsto255$, with decoded values $0,0.5,255/256$. Normalizing by $255$ would change this identity. A channel permutation or flattening-order error would also change which kernel receives which value.
+
+For a universal result require all encoded variants in the admitted box. Because the mapping is coordinatewise the image of the byte box is the corresponding code box here. The checked encoder and non-vacuity evidence must identify the correct image and endpoints; the Python association of records with that region is trusted. The nominal point provides a witness that the assumptions have at least one model.
+
+\practice{Boundary example}{A different camera frame might produce the same resized bytes and hence the same inference. To claim robustness for original sensor inputs, one would need to characterize which sensor transformations map into the verified box. The SSV experiment establishes the downstream fact and leaves this upstream relationship open.}
+\src{Paper Sections III-A and IV; protocol resize\_mode nearest\_center, epsilon\_raw\_bytes 1; v9 slides 7, 29, 34.}
+\ch{Source binding and the trust base}{Trust and correspondence}
+\lead{A correct inequality about a different weight matrix cannot prove anything about the classifier on the board.}
+\plate{binding}{Three distinct forms of evidence: Python compares ordered arrays, ESBMC corroborates sampled rows, and native runs supply measured outputs.}
+The trusted binder parses each compact convolution's kernel, stride, dimensions, padding and bias from the pinned C. It reconstructs each row's nonzero columns and values in HWC order. For dense layers it checks ordered nonzero entries against the emitted array and compares biases. This deterministic comparison spans the encoded rows. ESBMC checks sampled rows separately. Calling the entire binding check sampled understates the Python comparison; calling the entire binding formally verified overstates the ESBMC portion.
+
+The conditional theorem trusts the harness generator's arithmetic translation, the checker and dependency linking, source parser, region-to-encoder correspondence, static range analysis, ESBMC and Z3 under their recorded options. Digest equality identifies bytes; it does not prove that they correctly encode a loop. The compiler, runtime libraries, board hardware and Android operating system lie below the formal boundary.
+
+The original test directories contain the complete reference source, not merely a generator template. Their two reference files match the certified source in the board bundle byte for byte and match the protocol digest. The compact source has a different digest. The next page examines one independently checked correspondence obligation.
+
+\practice{How to defend the claim}{Name the frozen artifact first. Describe one deterministic identity and one quantified lemma. Explain the induction step and the trusted correspondence that connect them. End with the property over the byte region and the distinct empirical observation on the board.}
+\src{Paper Sections V-B and VI; historical bind\_layers\_to\_deployment and aggregate\_crown\_chain\_v2; P1/P2 supplements.}
+\input{chapters/testbinding}

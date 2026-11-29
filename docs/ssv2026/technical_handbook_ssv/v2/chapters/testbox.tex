@@ -1,0 +1,13 @@
+\pg{Where a test-image bound comes from}
+The entry \code{fact/L0/n3/lower} in the 06267 manifest reads $r_0[3]\ge454$. Its source is box block digest \code{2dd1edda3a463819}, slot 3, field \code{EXPECTED_LOW}. What makes 454 a raw lower bound when the endpoint kernel computes hidden outputs?
+
+\begin{enumerate}
+\item In \code{layer_0_block_0_2dd1edda3a463819.c}, lines 38--39 store expected hidden sides. Counting slots from zero gives $[454,465]$ at slot 3. Lines 42--52 traverse the actual row's indexed weights and sum the smaller and larger of the two endpoint products.
+\item Lines 53--58 round, add the row bias and clamp. Lines 59--62 check any stable phase tag; the next lines apply ReLU. Lines 69--70 compare the computed values with the saved arrays. With finite fixed loops, the violation condition is a mismatch at some slot or a false phase classification. The ledger records \textsc{verified}.
+\item Because hidden output is $\max(0,\sat_{16}(r))$, a positive lower endpoint 454 implies the unclamped $r$ was at least 454. If it were smaller, neither ReLU nor signed clamp could raise it to 454. An output lower endpoint zero alone gives no such inference. This implication explains the derivation string in the manifest.
+\end{enumerate}
+The block computes endpoint numbers. Coverage of all admissible integer assignments follows by signed linear extrema and monotonicity. The L0 rounding-monotonicity harness (lines 34--39) chooses ordered symbolic accumulators within the declared envelope and checks that their rounded values remain ordered. The clamp/ReLU monotonicity harness (lines 35--45) applies the hidden transfer to ordered symbolic inputs. Each existential violation is impossible according to its recorded successful run. These lemmas transfer the deterministic endpoints to the admissible box.
+
+At the base, \code{raw_byte_input_encoding_01e92f4e6a68ac85.c} (lines 45--55) checks the byte-to-code contract. The separate \code{input_nonvacuity_76568c9944d3f917.c} checks that the nominal input satisfies the box. For adjacent boxes \code{bridge_0_1_bfef527f9d450350.c} checks guaranteed sides against assumed sides. These original 005 records are marked \textsc{verified}. The checker must associate each one with the correct region and coordinate order.
+
+\practice{What the counts measure}{The two original certified regions each have 589 verified layer blocks. The 06267 export actually cites 588 distinct blocks as sources. A solver block can establish many scalar sides, and a verified block can supply no side to this export. Its complete manifest lists 14,368 box-backed facts and 3,304 chain-backed facts. A count of facts alone cannot show that their references are correct.}

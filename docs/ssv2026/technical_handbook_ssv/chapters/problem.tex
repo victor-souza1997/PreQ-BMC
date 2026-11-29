@@ -1,0 +1,34 @@
+\ch{A certificate for one traffic-sign neighborhood}{The complete method}
+\lead{Start with a correctly recognized sign. Allow each color value to move by one. Must the correct class still win?}
+The classifier accepts a small RGB image and returns 43 scores. To answer the question for a given image, we need to cover combinations of changes to many pixels at once. Checking a photograph one pixel brighter, for instance, leaves out thousands of ways to combine brighter and darker channels.
+
+The verification pipeline first gives each internal value a range. When separate ranges leave the winner uncertain, the finder works backward from a score difference. It tries to express that difference in terms of common earlier inputs. It writes the arithmetic, the bounds it used and where they came from into a certificate. Several small C programs check parts of the argument. A trusted program puts the pieces together and links the numbers to the reference classifier.
+
+The board study asks a different question. What happens when we compile and run that classifier on an automotive operating system? We can measure its time and memory and compare its outputs with the host. Those observations complement the proof about C source.
+
+\practice{First reading}{Follow the left branch of the next diagram with a finger. The finder is allowed to give up or propose a bad proof. Where would a bad proposal be rejected? Which operation makes a claim about the whole network?}
+\plate{toynet}{Input $x_1$ participates in both windows. Each window applies both filters, whose hidden pair is consumed by the rival sum. The target uses only its bias. Chapter 20 analyzes this teaching CNN.}
+\practice{Proof vocabulary}{An obligation is something still to prove. A fact is a named statement that another step can use. A root is a final claim whose supporting facts must all be accounted for. A checker resource abort leaves an obligation open.}
+\src{Source: manuscript Sections III--V, checker and protocol [S1, S4, S6 in the evidence register].}
+\pg{From image to proof; from source to board}
+\plate{overview}{Both branches start with the frozen source. Follow the left branch to a local theorem and the right branch to measurements. The board results have no incoming proof edge.}
+\ch{Automotive perception and local sensitivity}{Motivation}
+\lead{A human sees a stop sign. A classifier acts on an array of intensities and the scores its learned filters produce.}
+\plate{signs}{Left: a clean Stop photograph, GTSRB test 00251. Middle: the distinct physical sign in Eykholt et al., Fig.~1 (right), associated with a Speed Limit 45 prediction by LISA-CNN. Right: SSV test image 06267 at its network resolution. The three panels come from distinct records.}
+A change can alter early features enough to reverse the ordering of two final scores. A documented physical-world result motivates asking which changes a classifier tolerates. For the SSV study, the perturbation is a bounded change of resized byte intensities. Lighting, rotation, stickers, occlusion and upstream perception would require their own input models and evidence.
+
+Accuracy averages correct decisions over labelled examples. A sign can count toward that accuracy even when an adjacent input changes the decision. Local certification takes a single labelled center and asks about \emph{every} point in a declared neighborhood. The red-edged square in the next figure straddles a decision boundary even though its center has a definite class.
+
+\practice{Evidence at each level}{A tested image supplies one observed output. A replayed counterexample supplies a concrete failing input. A positive certified lower bound supplies a sufficient condition covering all inputs in the specified region.}
+\src{Eykholt et al., CVPR 2018; GTSRB; lecture notes pp.~1--2; v9 slides 3--7. Full image attribution in the evidence register.}
+\ch{The byte region and the strict margin}{The property}
+Let $x$ be a resized $32\times32$ RGB image, $X=\{0,\ldots,255\}^{3072}$, and $c$ its ground-truth class. For integer byte radius $\varepsilon=1$ define
+\begin{equation}B_\varepsilon(x)=\{x'\in X:\|x'-x\|_\infty\le\varepsilon\}.
+\label{eq:box}\end{equation}
+Coordinate $i$ ranges from $L_i=\max(0,x_i-1)$ to $U_i=\min(255,x_i+1)$. All coordinates can move simultaneously. If no component is clipped, the set contains $3^{3072}$ arrays. At a byte endpoint it has fewer. The encoder $Q_{\rm in}$ maps each allowed byte to its Q7.8 code. Write $g$ for the reference C computation returning the vector of clamped logits.
+\begin{equation}m_k(x')=g_c(Q_{\rm in}(x'))-g_k(Q_{\rm in}(x')),
+\qquad \forall x'\in B_\varepsilon(x),\ \forall k\ne c:\ m_k(x')\ge1 .
+\label{eq:goal}\end{equation}
+There are 42 rivals. In wide signed arithmetic, integer scores $17$ and $16$ give a winning margin of $1$. Scores $17$ and $17$ tie, and $17$ and $18$ give $-1$. Strict comparison removes any reliance on an implementation's tie-breaking policy. A classifier that already mislabels the center cannot satisfy this ground-truth property, since the center belongs to the region.
+\plate{region}{A decision boundary illustrates why the universal quantifier matters. The three discrete intervals on the right show the actual byte clipping rule.}
+

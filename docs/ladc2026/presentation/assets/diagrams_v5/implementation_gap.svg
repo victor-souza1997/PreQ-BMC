@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 896 90">
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#1F3A68" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="233" height="80" fill="#EDF2F8" stroke="#1F3A68" />
+  <text x="116.5" y="47.14" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Floating-point model</text>
+  <line x1="236" y1="40" x2="305" y2="40" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <rect x="309" y="0" width="260" height="80" fill="#EDF2F8" stroke="#1F3A68" />
+  <text x="439.0" y="47.14" fill="#1F3A68" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Encode and quantize</text>
+  <line x1="572" y1="40" x2="640" y2="40" stroke="#1F3A68" stroke-width="2" marker-end="url(#tip)" />
+  <rect x="644" y="0" width="246" height="80" fill="#E6F2E9" stroke="#2E7D4F" />
+  <text x="767.0" y="47.14" fill="#2E7D4F" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold">Fixed-point C</text>
+</svg>

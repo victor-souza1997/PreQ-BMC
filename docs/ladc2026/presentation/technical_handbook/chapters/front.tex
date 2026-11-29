@@ -1,0 +1,21 @@
+\thispagestyle{empty}
+{\sffamily\small\bfseries\color{blueink}LADC 2026 \quad / \quad VERIFICATION STUDY HANDBOOK\par}
+\vspace{12mm}
+{\fontsize{39}{41}\selectfont\bfseries\color{ink}PreQ-BMC\par}
+{\fontsize{24}{27}\selectfont\color{ink}Illustrated technical handbook\par}
+\vspace{5mm}
+{\large From a trained classifier to a checked fixed-point decision\par}
+\vspace{8mm}\includegraphics[width=\linewidth]{figures/cover.pdf}
+\smallskip
+
+The dots are the integer activations reachable from the two-input network in Chapter~\ref{ch:worked}. The dashed rectangle is a simpler description that a subsequent layer can use. The proof depends on the direction of containment: \emph{every reachable dot must fit in the rectangle}.
+\vfill
+\hrule\vspace{3mm}
+\textbf{Companion to the LADC main-track paper}\\
+\emph{Preimage-Guided Bit-Precise Verification of Fixed-Point Quantized Neural Networks}\\
+João Victor L. de Souza, Janislley O. de Sousa, Iury V. de Bessa, Eddie B. L. Filho and Lucas C. Cordeiro.
+\clearpage
+\markboth{Contents}{}
+\tableofcontents
+\smallskip\hrule\smallskip
+\textbf{Three reading routes.} For the proof, start with Chapters 8, 9 and 13. For a whiteboard rehearsal, reconstruct Chapter 15 before reading its worked answers. For the conference, use Chapters 16–20 with the v15 slides. Throughout, a \emph{code} means a stored integer and a \emph{decoded value} means the real number that integer represents at a specified scale.

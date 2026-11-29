@@ -1,0 +1,37 @@
+\ch{From a real relaxation to integer C}{Two scales}
+\lead{Two networks with identical mathematical weights can disagree on a tie once a program rounds and clamps. A certificate must carry these operations.}
+Suppose two floating logits are $0.3010$ and $0.2995$. Multiplication by 256 gives $77.056$ and $76.672$. Both round to code $77$. Strict ordering of floating scores therefore does not guarantee strict ordering after quantization. Rounding is also nonadditive: $\rh(128/256)+\rh(128/256)=2$, whereas $\rh((128+128)/256)=1$. Moving rounding inside the MAC loop can change the program. The real-valued affine step $z=Wv+b$ also leaves out the inner layer's rounding before its bias and clamp.
+
+The historical finder sets $S=16$ certificate fractional bits and $F=8$ inference fractional bits. Write $D=2^S=65{,}536$ for the objective scale; the inference divisor is $2^F=256$. A certificate carries a lower bound on a \emph{scaled objective}, such as $D(r_c-r_k)\ge a^\top h+C$. Here $a$ and $C$ are integers. An upper bound on $r_j$ is obtained by starting with $-Dr_j$. Certificate scaling controls precision of coefficients. It does not change the inference format.
+\plate{scales}{Keep the inference scale and the certificate scale on separate lines of the whiteboard. Floors during affine substitution have a different purpose from inference rounding.}
+For example $g=-257$ decomposes as $256(-2)+255$. Truncation toward zero would give $-1$ and a negative residual. The checker uses mathematical floor to ensure the residual is nonnegative, so a lower bound on an activation can safely bound its residual contribution.
+\plate{hiddenclamp}{A signed output retains both clamp rails. Hidden ReLU maps the entire nonpositive half to zero and leaves an upper plateau at 32,767. Breakpoints constrain which substitutions remain valid.}
+\ch{The integer finder and its certificate}{Candidate generation}
+\lead{The finder's output is a proposed derivation with named dependencies. A favorable screen alone supplies no certified fact.}
+The historical v2 exporter first propagates box bounds. In \emph{screen} mode it predicts which facts a verified ledger could supply. A failure to close even one rival ends the screen. In \emph{export} mode it checks the verified box ledger against the same propagated box, deployment and image. It generates chains for output margins and for internal raw-logit sides needed by later steps. The initial vector is $D(e_c-e_k)$ for a raw margin, $De_i$ for a lower side and $-De_i$ for an upper side. The initial constant is zero.
+\begin{lstlisting}[language=Python]
+# Core affine update, notation adapted from run_chain.
+G = W.T @ a
+q = G // 256
+rho = G - 256*q
+C = C + a @ bias + (rho @ lower - 128*sum(abs(a))) // 256
+a = q
+\end{lstlisting}
+Next choose a valid integer ReLU coefficient $a'_i$ for the preceding raw value, add its conservative intercept, and repeat. In the unsaturated uncertain case the historical heuristic chooses zero or the current coefficient on the positive side, comparing $u$ with $-l$. On the negative side it proposes an integer approximation to $a_i u/(u-l)$. The checker recomputes validity for the actual chosen coefficient. A different valid choice changes precision and cost.
+\plate{chain}{A real validation-pilot path. Each arrow in the computation corresponds to moving the expression into an earlier layer; one terminal concretization consumes the input box.}
+\pg{Reading a certificate as an argument}
+A sparse coefficient vector consists of indices and integer values. A step records its input/output coefficients and constant. An affine step also identifies the layer, rounding allowance and residual lower sources. A ReLU step records the class of each active coordinate, replacement coefficient, intercept and any cited pre-activation facts. A concretization step records the resulting scaled bound. The exporter writes \code{certificate.json} with the input box, fact table, margin closure, required roots and shard hashes. \code{layers.json} holds the affine representation. The chain records are grouped by layer for checking.
+
+For an affine row, input bounds for residuals come directly from the raw byte box at layer zero. At deeper layers $h\ge0$ universally, so zero is always available. A tighter positive lower bound requires a valid fact for the appropriate neuron and a value within the clamp range. This is an example of a dependency the chain must carry. An attractive numerical constant from a different image is unusable.
+
+\begin{lstlisting}[language=Python]
+# Schematic excerpt of the record semantics, not a serialized export.
+fact = ("L2", 3052, "upper")
+chain_id = "chain/L2/n3052/upper"
+# signed objective = -65536 * raw_L2[3052]
+# s0: affine; s1: relu; s2: affine; s3: relu
+# s4: affine; s5: concretize; closed upper code: 18
+\end{lstlisting}
+The original validation C uses the label above. Its signed terminal lower bound is $-1{,}180{,}899$. From $-65{,}536r\ge-1{,}180{,}899$ we get $r\le18.019\ldots$, hence integer $r\le18$. Failure to reconstruct any coefficient or to find the required source prevents this side from supporting a downstream proof. Chapter~14 reconstructs the first affine step directly from the generated C.
+\src{Implementation: crown\_chain\_export.py, crown\_chain\_export\_v2.py, box\_ledger.py, validate\_chain. Pilot archive and the four recorded replay results are listed in S5.}
+

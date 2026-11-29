@@ -1,0 +1,74 @@
+\babel@toc {english}{}\relax 
+\babel@toc {english}{}\relax 
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{\numberline {1}Introduction}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Embedded Inference and Fixed-Point Quantization}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}The Implementation Gap}{1}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Research Problem and Scope}{1}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Research Questions}{1}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Contributions and Relation to the Two Papers}{1}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Organization}{1}{section.1.6}%
+\contentsline {chapter}{\numberline {2}Background}{2}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Feed-Forward and Convolutional Networks}{2}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Quantization and Signed Fixed-Point Formats}{2}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Fixed-Point Arithmetic in C}{2}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Adversarial Examples and Local Robustness}{2}{section.2.4}%
+\contentsline {section}{\numberline {2.5}SMT, Bounded Model Checking, and ESBMC}{2}{section.2.5}%
+\contentsline {section}{\numberline {2.6}Abstract Interpretation and DeepPoly}{2}{section.2.6}%
+\contentsline {section}{\numberline {2.7}MILP Encodings and Backward Preimages}{2}{section.2.7}%
+\contentsline {section}{\numberline {2.8}CROWN-Style Linear Bound Propagation}{2}{section.2.8}%
+\contentsline {section}{\numberline {2.9}Assume-Guarantee Reasoning}{2}{section.2.9}%
+\contentsline {chapter}{\numberline {3}Related Work}{3}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Verification of Real-Valued Networks}{3}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Verification of Quantized Networks}{3}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Quantization Synthesis and Repair}{3}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Program-Level Verification and the Implementation Gap}{3}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Fixed-Point Inference on Embedded Platforms}{3}{section.3.5}%
+\contentsline {section}{\numberline {3.6}Positioning}{3}{section.3.6}%
+\contentsline {chapter}{\numberline {4}Deployment-Aware Verification Framework}{4}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Verified Object and Deployment Identity}{4}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Property and Input Domains}{7}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Fixed-Point Execution Semantics}{9}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Candidate Generation and Formal Discharge}{11}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Obligations, Composition, and Closure}{12}{section.4.5}%
+\contentsline {section}{\numberline {4.6}Trust Boundary}{14}{section.4.6}%
+\contentsline {section}{\numberline {4.7}Two Specializations}{15}{section.4.7}%
+\contentsline {section}{\numberline {4.8}Outcome Taxonomy and Provenance}{17}{section.4.8}%
+\contentsline {chapter}{\numberline {5}Study A: Preimage-Guided Quantization Synthesis for Dense Networks}{20}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Scope}{21}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Source Prerequisite and Backward Preimages}{21}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Candidate Formats and the Derived Error Budget}{21}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Layer Contracts, Chaining, and the Output Proof}{21}{section.5.4}%
+\contentsline {section}{\numberline {5.5}Block-Wise Verification}{21}{section.5.5}%
+\contentsline {section}{\numberline {5.6}Relational Cuts}{21}{section.5.6}%
+\contentsline {section}{\numberline {5.7}Conditional Soundness}{21}{section.5.7}%
+\contentsline {section}{\numberline {5.8}Experimental Setup}{21}{section.5.8}%
+\contentsline {section}{\numberline {5.9}Results}{21}{section.5.9}%
+\contentsline {section}{\numberline {5.10}Limits of the Study}{21}{section.5.10}%
+\contentsline {chapter}{\numberline {6}Study B: Integer-CROWN Certification of a CNN and Execution on Android Automotive}{22}{chapter.6}%
+\contentsline {section}{\numberline {6.1}From Dense Networks to a CNN}{23}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Network, Global Q7.8 Format, and Byte Input Domain}{23}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Interval Box Facts and Integer CROWN Chains}{23}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Harnesses, Dependency Closure, and Margin Closure}{23}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Protocol}{23}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Certification Results}{23}{section.6.6}%
+\contentsline {section}{\numberline {6.7}Verification Cost}{23}{section.6.7}%
+\contentsline {section}{\numberline {6.8}Deployment Measurements}{23}{section.6.8}%
+\contentsline {section}{\numberline {6.9}Limits of the Study}{23}{section.6.9}%
+\contentsline {chapter}{\numberline {7}Discussion, Scalability, Incompleteness, and Threats to Validity}{24}{chapter.7}%
+\contentsline {section}{\numberline {7.1}The Two Workflows Compared}{25}{section.7.1}%
+\contentsline {section}{\numberline {7.2}What ``Verified'' Means at Each Level}{25}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Scalability: Smaller Queries Against Many Obligations}{25}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Incompleteness}{25}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Post-Submission Diagnostics}{25}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Proof Boundary and the Implementation Gap}{25}{section.7.6}%
+\contentsline {section}{\numberline {7.7}Threats to Validity}{25}{section.7.7}%
+\contentsline {subsection}{\numberline {7.7.1}Internal Validity}{25}{subsection.7.7.1}%
+\contentsline {subsection}{\numberline {7.7.2}External Validity}{25}{subsection.7.7.2}%
+\contentsline {subsection}{\numberline {7.7.3}Construct Validity}{25}{subsection.7.7.3}%
+\contentsline {chapter}{\numberline {8}Conclusions and Future Work}{26}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Answers to the Research Questions}{26}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Future Work}{26}{section.8.2}%
+\contentsline {chapter}{Bibliography}{27}{chapter*.13}%
+\contentsline {chapter}{\numberline {A}Preliminary Prototype Results}{28}{appendix.A}%
+\contentsline {chapter}{\numberline {B}Publications}{29}{appendix.B}%

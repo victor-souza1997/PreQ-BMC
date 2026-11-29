@@ -1,0 +1,4 @@
+build,latency_median_ms,latency_p95_ms,a73_3pass_ms,host_ms,rss_kib,static_size,val_accuracy
+Float32,21.99,22.13,21.99,2.38,1856,1.79 MB,90.36%
+QNN int64 (certified),31.68,31.85,31.67,2.55,3132,3.01 MB,90.24%
+QNN int16 (compact),27.94,28.08,27.75,1.99,1260,1.17 MB,90.24%

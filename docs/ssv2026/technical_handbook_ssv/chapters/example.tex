@@ -1,0 +1,49 @@
+\ch{A complete CNN proof on three bytes}{Worked CNN}
+\lead{Prove a two-class CNN robust on all 27 inputs by hand. The hard part is seeing why four maxima cannot happen together.}
+\plate{toy}{Full worked-example map. This is an illustrative analytical proof. No execution of the historical finder or ESBMC is claimed for this network.}
+The center is $(1,1,1)$, the radius is one, and the region is $x_i\in\{0,1,2\}$. Input code is the byte. A stride-one, unpadded 1D convolution with two kernels $A=(128,-128)$ and $B=(-128,128)$, both with bias zero, produces two positions per filter. Its outputs are in code units, and the hidden layer applies signed clamp and ReLU.
+
+Order the hidden codes $(h_0^+,h_0^-,h_1^+,h_1^-)$. The target dense row has weights $(0,0,0,0)$, bias 3. The rival row has weights $(256,256,256,256)$, bias zero. Both use the same rescale and clamp as inference. Both logits fit inside Q16. The nominal image gives four zero hidden codes and winner 3 versus 0.
+\pg{Forward arithmetic and the unsuccessful box proof}
+Let $\delta_j=x_j-x_{j+1}$. Its possible values are $-2,-1,0,1,2$. With round-half-away, the entire lookup for one position is
+\begin{center}\begin{tabular}{lrrrrr}\toprule
+$\delta_j$ & $-2$ & $-1$ & 0 & 1 & 2\\\midrule
+$128\delta_j$ & $-256$ & $-128$ & 0 & 128 & 256\\
+$r_j=\rh(128\delta_j/256)$ & $-1$ & $-1$ & 0 & 1 & 1\\
+$h_j^+=\relu(r_j)$ & 0 & 0 & 0 & 1 & 1\\
+$h_j^-=\relu(-r_j)$ & 1 & 1 & 0 & 0 & 0\\\bottomrule
+\end{tabular}\end{center}
+RHAZ is odd on this range, so the opposite kernel yields exactly $-r_j$, including at both half ties. Because $|r_j|\le1$, saturation never changes a value. The two rows share $x_1$ across windows and within each window both filters share the same bytes.
+\plate{toytrace}{Input $(2,0,2)$ attains the eventual lower bound. Applying only this concrete trace would leave 26 other inputs unchecked.}
+Each hidden code is independently in $[0,1]$. The rival accumulator is $256\sum h$ and rescaling is exact. Interval reasoning permits $\sum h=4$ and gives $m\ge3-4=-1$. The fictitious maximizing vector $(1,1,1,1)$ requires each $r_j$ to be positive and negative simultaneously. This is an abstract counterexample to a box obligation.
+\pg{A signed certificate with exact cancellation}
+On the three-point interval $[-1,1]\cap\Z$, choose the upper chord of each ReLU:
+\begin{equation}2h_j^+\le r_j+1,\qquad 2h_j^-\le-r_j+1.\label{eq:toy}\end{equation}
+Check $r=-1,0,1$ in the lookup or prove the chord on each linear segment. Starting at the output,
+\[
+ 2m=6-2h_0^+-2h_0^--2h_1^+-2h_1^-
+ \ \ge\ 6-\big[(r_0+1)+(-r_0+1)+(r_1+1)+(-r_1+1)\big]=2.
+\]
+The $r$ coefficients cancel \emph{before} bounding the input. Substituting the opposite convolution maps at each position leaves zero coefficients for all three inputs. The constant lower bound $2m\ge2$ holds at every box corner and inside it. In certificate notation the terminal form is $(a=(0,0,0), C=2)$ at demonstration scale 2. Multiplying the whole identity by $32768$ expresses it at the pilot scale $65536$. The tighter scale does not make it a historical finder output.
+\plate{toypair}{The gray-blue square includes one impossible corner. Summing the two right-hand sides removes the shared pre-activation. Image $(2,0,2)$ realizes the extremal margin 1, so this analytical lower bound is tight.}
+\pg{What an illustrative checker would need to discharge}
+\begin{lstlisting}[language=C]
+// Schematic VC for one window; R and sat16 have the stated semantics.
+int x = nondet_int(), y = nondet_int();
+__ESBMC_assume(0 <= x && x <= 2 && 0 <= y && y <= 2);
+int r = R(128*(x-y),256), s = R(128*(y-x),256);
+int hp = relu(sat16(r)), hm = relu(sat16(s));
+__ESBMC_assert(-1 <= r && r <= 1 && s == -r, "shared filters");
+__ESBMC_assert(2*hp <= r+1 && 2*hm <= -r+1, "two chords");
+\end{lstlisting}
+The first assertion concerns actual rounded convolution for an arbitrary window. The second uses the equal-and-opposite relation and the shared piecewise ReLU lemma on the proved domain. Applying it to $(x_0,x_1)$ and $(x_1,x_2)$ is valid for the same $x_1$ because both statements hold universally. A composer must check that the output row uses \emph{these} four activations with the stated weights. Reuse of one lemma does not permit substitution of a different filter or coordinate.
+
+\begin{lstlisting}[language=C]
+// Downstream contract after the two pair bounds are established.
+__ESBMC_assume(h0p+h0m <= 1 && h1p+h1m <= 1);
+__ESBMC_assume(0 <= h0p && 0 <= h0m && 0 <= h1p && 0 <= h1m);
+int rival = h0p+h0m+h1p+h1m; // exact Q7.8 output identity
+__ESBMC_assert(3-rival >= 1, "strict margin");
+\end{lstlisting}
+For a deployment-level argument, bind the two convolution kernels and the dense rows, verify the exact output identity including clamp and rescaling, and check that the earlier facts imply every later assumption. All intermediate values here are small enough for the displayed arithmetic. Under these explicit assumptions every one of the 27 images has true-class margin at least one. The assertion outcomes are analytically expected; this handbook supplies the derivation without reporting a solver run.
+

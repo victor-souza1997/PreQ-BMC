@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="tools_and_verification" id="tools_and_verification">
+    <mxGraphModel pageWidth="890" pageHeight="244">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" vertex="1" value="DeepPoly&#10;Forward bounds" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#EDF2F8;strokeColor=#1F3A68;fontColor=#1F3A68;fontFamily=Arial;fontStyle=1;fontSize=21;">
+          <mxGeometry x="0" y="0" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="1" vertex="1" value="MILP / CBC&#10;Backward preimages" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#EDF2F8;strokeColor=#1F3A68;fontColor=#1F3A68;fontFamily=Arial;fontStyle=1;fontSize=21;">
+          <mxGeometry x="313" y="0" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="1" vertex="1" value="Format search&#10;One format per layer" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#EDF2F8;strokeColor=#1F3A68;fontColor=#1F3A68;fontFamily=Arial;fontStyle=1;fontSize=21;">
+          <mxGeometry x="626" y="0" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="1" edge="1" style="endArrow=block;strokeColor=#1F3A68;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="268" y="48" as="sourcePoint" />
+            <mxPoint x="307" y="48" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6" parent="1" edge="1" style="endArrow=block;strokeColor=#1F3A68;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="581" y="48" as="sourcePoint" />
+            <mxPoint x="620" y="48" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="7" parent="1" edge="1" style="endArrow=block;strokeColor=#1F3A68;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="758" y="100" as="sourcePoint" />
+            <mxPoint x="758" y="140" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8" parent="1" vertex="1" value="Generate integer C&#10;Kernel and harnesses" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#E6F2E9;strokeColor=#2E7D4F;fontColor=#2E7D4F;fontFamily=Arial;fontStyle=1;fontSize=19;">
+          <mxGeometry x="626" y="147" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="9" parent="1" vertex="1" value="ESBMC + Z3&#10;Block and rival checks" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#E6F2E9;strokeColor=#2E7D4F;fontColor=#2E7D4F;fontFamily=Arial;fontStyle=1;fontSize=19;">
+          <mxGeometry x="313" y="147" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" vertex="1" value="Python composition&#10;Chain checked boxes" style="rounded=0;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fillColor=#E6F2E9;strokeColor=#2E7D4F;fontColor=#2E7D4F;fontFamily=Arial;fontStyle=1;fontSize=19;">
+          <mxGeometry x="0" y="147" width="264" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="11" parent="1" edge="1" style="endArrow=block;strokeColor=#1F3A68;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="194" as="sourcePoint" />
+            <mxPoint x="582" y="194" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="12" parent="1" edge="1" style="endArrow=block;strokeColor=#1F3A68;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="308" y="194" as="sourcePoint" />
+            <mxPoint x="269" y="194" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

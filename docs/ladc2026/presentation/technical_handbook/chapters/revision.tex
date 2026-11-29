@@ -1,0 +1,122 @@
+\ch{Presentation correction register}{Correction register}\label{ch:register}
+\lead{What a careful listener could challenge on v15, and what to say. v15 itself is not modified.}
+
+Earlier revisions (v12--v15) already fixed the issues that conflicted with the manuscript or the records: Table 2 and Table 4 content, the separate baseline experiments, ``Contracts verified'' instead of ``Verified'', the per-dataset solver line on slide 17, integer units in Eq.~11 on slides 13 and 29, and the scope slide 23. On the evidence available, \textbf{no mandatory scientific correction remains in v15}. The items below are clarifications to give in speech, and a few optional improvements.
+
+\begin{center}\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.06\linewidth}p{.2\linewidth}YYp{.13\linewidth}@{}}\toprule
+Slide & Current content & Issue & Spoken clarification / correction & Evidence\\\midrule
+\multicolumn{5}{@{}l}{\sffamily\bfseries Important clarifications}\\
+8 & ``Require strict class dominance for every $x\in B_\varepsilon(x_0)$'' & States the desired real-input property; the proof covers the encoded box. & ``This is the goal. Slide 23 shows which part we prove.'' & Ch.~14; slide 23\\
+13, 29 & $\hat T^{[l]}=[\lfloor Sp^-\rfloor+\delta,\lceil Sp^+\rceil-\delta]$ for layer $l$ & In the code, deflation by $\delta$ is applied at the last hidden layer; earlier layers use $\hat P$ directly. & ``The budget deflation is applied where the final hidden target is built.'' Optional: add this line to backup 29. & \code{preqbmc.py} target construction\\
+14 & Eq.~7 with $\forall\hat a\in A_{\rm in}$; ``ESBMC checks the generated C obligation'' & The universal quantifier is discharged by two checked endpoints plus the monotonicity lemma. & ``ESBMC checks two extremal executions per row; the lemma covers the box.'' & Ch.~8; slide 16\\
+17 & ``Full loop unwinding and unwinding assertions'' & Commands record \code{--unwind} and none disables unwinding assertions; per-loop transcripts are not available. & ``Configured bounded checks on finite loops, with unwinding assertions on.'' & Audit\\
+20 & Widths 25 and 100 trend & One run per point. & ``Single runs; a trend, not a distribution.'' & Ch.~16\\
+30 & Harness excerpt & The excerpt shows the first containment assertion only; the tightened template emits a second one for $E^{[l]}$. & ``With tightening, a second assertion proves the enclosure used on slide 14.'' & Ch.~8; harness\\
+\multicolumn{5}{@{}l}{\sffamily\bfseries Optional language and visual improvements}\\
+12 & ``DeepPoly checks source eligibility'' & The implemented gate is non-strict ($\ge$) on floating bounds; all recorded margins were positive. & If asked: ``a screen, not a certified float proof.'' & Audit\\
+21 & 59.6--78.4\% nominal reduction & Already qualified as nominal with \code{int64_t}; say it aloud. & ``A packing opportunity, not a measured footprint.'' & Ch.~16\\
+22, 36 & Timing table & Already says positions, not superiority. & Keep the wording; avoid ``faster''. & Ch.~16\\\bottomrule
+\end{tabularx}\end{center}
+
+\sub{Manuscript-only discrepancies (not slide issues)}
+These concern the paper and are already handled on the slides: Eq.~8 is the untightened rule, while the evaluated runs use $\rho(G_{\rm pre}\cap E)$; Eq.~11 adds real $p^\pm$ to an integer $\delta$; §5.1 names Z3 throughout although Bitwuzla ran Iris and Seeds; Eq.~3 writes saturation with rounding-like notation. If a reviewer quotes the paper, acknowledge the notation and give the implemented rule.
+\src{\code{PAPER_SLIDE_INCONSISTENCIES.md}, \code{MATHEMATICAL_AUDIT_LADC2026.md}, \code{SOUNDNESS_AUDIT.md} \cite{audit}; v15 slides \cite{slides}.}
+
+\ch{Rapid revision}{Rapid revision}\label{ch:rapid}
+\lead{Read this chapter on its own, just before the talk.}
+
+\sub{The method in one minute}
+A trained network can change its prediction when its weights and activations are rounded to fixed point. For one input region, we choose one fixed-point format per layer. DeepPoly first checks that the source model is eligible and bounds its activations. A backward optimization inherited from Quadapter proposes intermediate regions that guide the format search. For each candidate we generate integer C obligations. At each hidden neuron, the weight signs pick two extremal inputs of the assumed box; ESBMC checks those two executions, and monotonicity extends the bound to the whole box. Checked bounds pass through ReLU to the next layer. At the output, one symbolic hidden vector feeds both logits, and ESBMC checks that the target beats each rival. All 26 configured cases have verified encoded contracts. Transferring that result to real inputs needs a separate proof that the encoder maps the region into the first integer box.
+
+\sub{The method in five minutes}
+\begin{enumerate}
+\item \textbf{The object.} A layer stores integers $n$ that mean $n/2^F$. A product carries two scales; the C kernel accumulates in \code{__int128}, divides by the incoming scale with ties away from zero, adds the output-scale bias, clamps to $Q$ bits and applies ReLU (Eq.~\eqref{eq:kernel}).
+\item \textbf{The problem.} Rounding a few coefficients can move a decision boundary (slide 7). Test accuracy cannot reveal this inside a particular neighborhood.
+\item \textbf{The property.} Around $x_0$, every input in the clipped $\ell_\infty$ box must give the target a strictly larger logit than every rival. A tie fails.
+\item \textbf{Source analysis.} DeepPoly bounds the source network and screens eligibility. CBC solves backward problems that propose intermediate targets (Quadapter's idea).
+\item \textbf{Candidate.} Scale the proposal to integers outwards, reserve an error budget; an empty target rejects the format.
+\item \textbf{Hidden proof.} Sign-aware extrema give the exact row minimum and maximum; ESBMC checks both; monotonicity covers the box. Rows can be grouped in blocks of any size, because a universal statement distributes over a conjunction.
+\item \textbf{Composition.} Checked pre-activation bounds, tightened by a second checked enclosure, pass through ReLU and become the next assumption.
+\item \textbf{Output.} One symbolic vector, one query per rival, strict inequality.
+\item \textbf{Results.} 26/26 encoded contracts over 16 centers, all PARTIAL\_VERIFIED; $\beta=5\to1$ cut the largest hidden query from 68.5 to 2.6\,s with more calls; nominal savings 59.6--78.4\%.
+\item \textbf{The open premise.} $q(B)\subseteq A^1$.
+\end{enumerate}
+
+\pg{The method on one page}
+\begin{center}\includegraphics[width=\linewidth]{figures/pipeline.pdf}\end{center}
+Read the figure from top to bottom. Blue stages analyze the source network; orange stages propose and screen candidates; gray instantiates the C harness; green stages carry the integer argument. Among the green stages, ESBMC checks the row extrema and the rival queries, the endpoint lemma is mathematics, and composition is trusted Python. Only the green stages enter the theorem; the blue and orange stages decide whether a candidate is found. The last line names the open premise: encoder coverage.
+
+\pg{Ten equations}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}rp{.43\linewidth}Y@{}}\toprule
+& Equation & Say aloud\\\midrule
+1 & $B=\{x:\max_k|x_k-x_{0k}|\le\varepsilon\}\cap$ valid range & Each feature moves independently, clipped.\\
+2 & $z^l=W^la^{l-1}+b^l$, $a^l=\relu(z^l)$ & Affine then activation; logits have no ReLU.\\
+3 & $Q=1+I+F$, $S=2^F$, $v=n/S$ & Signed range $[-2^I,2^I-2^{-F}]$.\\
+4 & $\hat z_i=\sat_Q\bigl(\rh(\sum_k\hat W_{ik}\hat a_k,S_{\rm in})+\hat b_i\bigr)$ & Divide by the input scale before adding the bias.\\
+5 & $\hat P=[\lfloor Sp^-\rfloor,\lceil Sp^+\rceil]$ & Outward: $\hat P\supseteq S\cdot P$, not the reverse.\\
+6 & $\delta_i=\lceil\sum_kM_k/(2S_{\rm in})\rceil+1+\lceil(S_{\rm out}/S_{\rm in})\sum_k|W_{ik}|\delta_k\rceil$ & Weight, rescale/bias and inherited error, in output codes.\\
+7 & $\hat T=\hat P\ominus\delta$; $\hat T\oplus[-\delta,\delta]=\hat P$ if $\hat T\neq\emptyset$ & The budget screens; it cancels in the assertion.\\
+8 & $m_i=\sum_k\min(\hat W_{ik}L_k,\hat W_{ik}U_k)$, $M_i=\sum_k\max(\cdot)$ & Exact box extrema before monotone steps.\\
+9 & $\relu(G_{\rm pre}\cap E)\subseteq A_{\rm next}$ & The checked handoff between layers.\\
+10 & $(\forall u\in A^1\,\forall j\ne t:\hat y_t>\hat y_j)\wedge q(B)\subseteq A^1\Rightarrow$ real property & Left: proved. Right: open premise.\\\bottomrule
+\end{tabularx}\end{center}
+
+\sub{Ten results}
+\begin{enumerate}[itemsep=0pt]
+\item 26/26 configured cases have verified encoded contracts.
+\item All 26 raw statuses are PARTIAL\_VERIFIED (no-saturation skipped).
+\item 16 model/sample centers: 10 Iris, 1 Seeds, 5 MNIST; three distinct MNIST images.
+\item Setup: $\beta=2$, 300\,s and 20\,GiB per query, ESBMC 7.11.0; Z3 for MNIST, Bitwuzla for Iris and Seeds.
+\item $\beta=5\to2\to1$: largest hidden query 68.5 / 8.9 / 2.6\,s; RSS 610 / 332 / 190 MiB; calls 14 / 17 / 22.
+\item Baselines ($\beta=0$ at 1200\,s, $\beta=10$ at 900\,s) are separate experiments.
+\item Integer-C accuracy 89.00--91.31\% on the primary models.
+\item Nominal packed saving 59.6--78.4\% vs float32; storage is \code{int64_t}.
+\item Cuts: 100/308 validated, 208 timeouts, 82.3\% of ESBMC time, no change in results.
+\item Quadapter 6.9--8.0\,s, PreQ-BMC 117--1702\,s, CEG4N timeouts at about 1210\,s, on different properties.
+\end{enumerate}
+
+\pg{Fifteen likely questions}
+Q1 what was verified; Q2 two endpoints; Q3 real-input coverage; Q4 novelty; Q5 PARTIAL\_VERIFIED; Q6 tightened handoff; Q7 error budget; Q8 overflow; Q9 why not one big query; Q12 the executable; Q13 one in ten; Q14 quarter pixel; Q16 optimal widths; Q17 Quadapter speed; Q19 storage. Answers are in Chapter~\ref{ch:qa}.
+
+\sub{Assumptions of the theorem}
+ESBMC and its solver are sound for the modeled C; loops are fully unwound; intermediate arithmetic is representable in \code{__int128}; the endpoint lemma (monotone rounding, bias, clamp, ReLU); Python composes boxes with the right scales and candidate; cuts are used only after validation; harnesses correspond to the exported model.
+
+\sub{Principal limitations}
+Encoder coverage unproven per case; no-saturation not checked; executable not verified; small dense models and nested radii; single timings; external tools answer different questions; two runs with a provenance mismatch; original run directories unavailable.
+
+\sub{Never say}
+``We verified the executable.'' ``The ball is certified.'' ``Saturation never happens.'' ``Optimal bit-widths.'' ``78\% less memory on the board.'' ``Faster than Quadapter'' or ``CEG4N failed.'' ``SAT means the image changes class.'' ``DeepPoly/CBC proves the C.'' ``26 full passes.'' ``ESBMC tried every input in the hidden layer.''
+
+\sub{Backup slides}
+\begin{center}\small
+\begin{tabular}{@{}rl@{\qquad}rl@{}}\toprule
+27 & Notation & 33 & Models, bits, accuracy (Table 2)\\
+28 & Algorithm 1, source logits & 34 & Block-size controls (Table 4)\\
+29 & Error budget, Eq.~11 & 35 & Relational cut ablation\\
+30 & Generated hidden harness & 36 & Quadapter / CEG4N objectives\\
+31 & Block-wise soundness & 37 & Initial robustness evaluation (1/10)\\
+32 & Output margins and cuts & 38--41 & References\\\bottomrule
+\end{tabular}\end{center}
+
+\sub{Study plans}
+\textbf{30 minutes.} This chapter; then Figures \ref{fig:extrema}, \ref{fig:tighten} and \ref{fig:coverage}; say Q1--Q5 aloud.\\
+\textbf{Two hours.} Chapters 1, 8, 9 and 13; redo the worked example in Chapter~\ref{ch:worked} on paper; Chapter~\ref{ch:weak}; all 22 questions.\\
+\textbf{A full day.} Read in order; derive Eqs.~\eqref{eq:extrema}, \eqref{eq:chain} and \eqref{eq:rival} without notes; rehearse the talk twice with the v15 notes; answer the 53-question bank in the study guide.
+
+\begin{thebibliography}{99}\small
+\addcontentsline{toc}{section}{References}
+\bibitem{ladc} J.~V.~L.~de Souza et al. Preimage-Guided Bit-Precise Verification of Fixed-Point Quantized Neural Networks. LADC 2026 (accepted manuscript).
+\bibitem{slides} \code{LADC2026_PreQ-BMC_UFAM_v15.pdf}, presentation and speaker notes.
+\bibitem{guide} \code{LADC2026_Technical_Study_and_Defense_Guide.md}, technical study guide with 53 questions.
+\bibitem{audit} \code{SOUNDNESS_AUDIT.md}, \code{MATHEMATICAL_AUDIT_LADC2026.md}, \code{PAPER_SLIDE_INCONSISTENCIES.md}.
+\bibitem{records} Frozen result tables in \code{presentation/data} and \code{LADC_2026/results_revision/generated}.
+\bibitem{implementation} PreQ-BMC implementation: \code{src/synthesis/preqbmc.py}, \code{c_templates.py}, \code{c_qnn_generator.py}, \code{src/verification/esbmc.py}.
+\bibitem{harness} Archived hidden harness \path{iris_source_aware_sample18_eps0p001/layers/blocks/layer_0_block_0_n0_10_Q10_F8.c}.
+\bibitem{quad} Zhang et al. Certified quantization strategy synthesis for neural networks (Quadapter). FM, 2024.
+\bibitem{deeppoly} Singh et al. An abstract domain for certifying neural networks (DeepPoly). POPL, 2019.
+\bibitem{esbmc} Gadelha et al. ESBMC v6.0: Verifying C programs using k-induction and invariant inference. TACAS, 2019.
+\bibitem{qnnv} Song et al. QNNVerifier: A tool for verifying neural networks using SMT-based model checking.
+\bibitem{ceg4n} Matos Jr.\ et al. CEG4N: Counterexample guided neural network quantization refinement. FoMLAS/NSV.
+\end{thebibliography}

@@ -1,0 +1,3 @@
+run,pairs,misclassified,certified,solver_cex,finder_inconclusive,checker_inconclusive,rate,ci95
+Primary (pre-registered),80,8,1,0,54,17,1.25%,"[0.2, 6.7]"
+With disclosed rerun,80,8,2,0,54,16,2.50%,"[0.7, 8.7]"

@@ -1,0 +1,51 @@
+% =====================================================================
+% Chapter 2 -- Background
+% Skeleton created 2026-11-17 (Step 1). Headings only: no body text yet.
+% Plan: docs/dissertation_structure.md, Section 3; written in Step 7
+%       of docs/dissertation_edit_plan.md.
+% New or proposed text goes inside \sug{...} so that it prints in blue.
+% Writing style: docs/dissertation_writing_profile.md.
+% Source tags (D-TEX, L-PDF, S-PDF, L-AUD, L-REC, S-EVID, S-PROTO, WT) and
+% conflict IDs (C-xx) are defined in docs/scientific_conflicts.md; claim
+% IDs (SH-, LADC-, SSV-, DIAG-, QUAL-) in docs/evidence_ledger.csv.
+% =====================================================================
+\chapter{Background}\label{chap:background}
+% Written after the technical chapters, so that it covers exactly what they need.
+% Remove from the old file: 2-fundamentos.tex L57-227, L371-431, L579-693 (commented blocks).
+
+\section{Feed-Forward and Convolutional Networks}\label{sec:bg_networks}
+% Action: RETAIN and extend. Sources: 2-fundamentos.tex L5-56, L229-242; L-PDF Sec. 2.1.
+% Constraints: add convolution and pooling as affine layers (needed for Chapter 6).
+% TODO: SOURCE REQUIRED -- description of convolutional layers.
+
+\section{Quantization and Signed Fixed-Point Formats}\label{sec:bg_quantization}
+% Action: REWRITE. Sources: L-PDF Sec. 2.2; S-PDF Sec. III-B; 2-fundamentos.tex L244-369 as general background only.
+% Constraints: zeta = <I, F>, Q = 1 + I + F (C-07); state that the min/max affine scheme is not the one used.
+% Ledger: SH-002.
+
+\section{Fixed-Point Arithmetic in C}\label{sec:bg_fixed_point_c}
+% Action: NEW. Sources: L-PDF Eq. (5); S-PDF Sec. III-B.
+% Constraints: operation order only; the formal definition lives in Chapter 4.
+
+\section{Adversarial Examples and Local Robustness}\label{sec:bg_robustness}
+% Action: RETAIN. Sources: 2-fundamentos.tex L434-498; L-PDF Sec. 2.3.
+% Constraints: remove the old blue note and the informal equation; check the Goodfellow attribution.
+
+\section{SMT, Bounded Model Checking, and ESBMC}\label{sec:bg_bmc}
+% Action: REWRITE. Sources: 2-fundamentos.tex L539-577; L-PDF Sec. 2.4; 3-metodologia.tex L150-174.
+% Constraints: no claim about the SMT fixed-point theory (C-08, blocker B-2). Ledger: SH-005.
+
+\section{Abstract Interpretation and DeepPoly}\label{sec:bg_deeppoly}
+% Action: NEW, short. Sources: 3-metodologia.tex L106-112; L-PDF Sec. 4.
+% Constraints: role is forward bounds.
+
+\section{MILP Encodings and Backward Preimages}\label{sec:bg_milp}
+% Action: RELOCATE. Sources: 3-metodologia.tex L114-126; L-PDF Sec. 4.
+% Constraints: role is proposals; figure reuse needs permission (C-18).
+
+\section{CROWN-Style Linear Bound Propagation}\label{sec:bg_crown}
+% Action: NEW, short. Sources: S-PDF Sec. II-C.
+% Constraints: real-valued CROWN only; the integer variant belongs to Chapter 6.
+
+\section{Assume-Guarantee Reasoning}\label{sec:bg_assume_guarantee}
+% Action: NEW, short. Sources: L-PDF Sec. 4.2; S-PDF Sec. III-C.
